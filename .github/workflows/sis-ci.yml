@@ -1,13 +1,22 @@
-name: CI
+name: SIS CI
 
 on:
   push:
     branches: [main]
   pull_request:
+    paths:
+      - scientific-intelligence-system/**
+      - .github/workflows/sis-ci.yml
+
+permissions:
+  contents: read
 
 jobs:
   checks:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scientific-intelligence-system
     services:
       postgres:
         image: postgres:17
@@ -33,6 +42,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: scientific-intelligence-system/pyproject.toml
 
       - name: Install
         run: |
@@ -63,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: scientific-intelligence-system/frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -73,7 +83,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: scientific-intelligence-system/frontend/package-lock.json
       - run: python -m pip install -e ..
       - run: npm ci
       - run: npm test
