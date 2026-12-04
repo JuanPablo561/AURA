@@ -17,6 +17,8 @@ semantic versioning once a public API is declared stable.
 - Added 1D insulated heat diffusion through the API and workspace. Its verification
   covers analytical convergence, conservation, unit conversion and invalid inputs.
 - Restored CI for Python with PostgreSQL and the web workspace with Chromium.
+- Constrained the OpenTelemetry API below 1.46 to keep FastAPI 0.165.1's native
+  instrumentation compatible on fresh installations.
 - Stabilised the Gaussian-process gradient check with a central difference and a
   stricter absolute error tolerance.
 

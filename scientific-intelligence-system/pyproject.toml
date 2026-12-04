@@ -10,6 +10,9 @@ requires-python = ">=3.12"
 # Phase 0 dependencies only. Later phases add theirs explicitly (see ROADMAP.md).
 dependencies = [
     "fastapi>=0.115",
+    # FastAPI 0.165.1 passes positional arguments removed in OpenTelemetry API 1.46.
+    # Lift the upper bound after verifying a compatible FastAPI release.
+    "opentelemetry-api<1.46",
     "pydantic>=2.9",
     "pydantic-settings>=2.5",
     "uvicorn>=0.30",
