@@ -20,7 +20,7 @@ backend/sis/
   api/           [I]  FastAPI routes, dependency container
   security/      [P]  API-key auth, rule-based safety policy
   governance/    [I]  hash-chained audit log
-  connectors/    [P]  shared HTTP layer + Crossref, PubMed, Europe PMC
+  connectors/    [P]  shared HTTP layer + Crossref, DataCite, PubMed, Europe PMC
   services/      [P]  reference verification, ingestion, retrieval, literature flow
   repositories/  [P]  PostgreSQL (SQLAlchemy) + in-memory project stores, one port
   migrations/    [I]  Alembic, hand-written revisions
@@ -34,7 +34,8 @@ backend/sis/
     capabilities.py [I]  machine-readable honest status
     cognitive/      [PL] knowledge/ [PL] reasoning/ [PL] hypothesis/ [PL]
     predictive/     [P]  regression models, evaluation protocol, extrapolation labels
-    causal/ [PL] simulation/ [PL] epistemic/ [PL]
+    simulation/     [P]  insulated 1D heat diffusion with energy check
+    causal/ [PL] epistemic/ [PL]
     validation/     [PL] learning/ [PL] memory/ [PL] bioinformatics/ [PL]
 datasets/ evaluations/ tests/ docs/ scripts/
 ```
@@ -55,13 +56,13 @@ never import each other's internals, and never call an LLM for arithmetic.
 | Subsystem | Today | Notes |
 |---|---|---|
 | Cognitive Engine | IF | `LLMProvider` port with structured-output method; no provider wired. |
-| Scientific Knowledge Engine | P | Crossref, PubMed and Europe PMC connectors, DOI and PMID reference verification, project libraries, open-access JATS ingestion and project-scoped lexical retrieval. The deterministic literature flow (`services/literature_flow.py`) also runs as a cancellable background task. Dense retrieval, fusion, reranking and RAG are pending. |
+| Scientific Knowledge Engine | P | Crossref, PubMed and Europe PMC literature connectors, with DataCite DOI verification after a Crossref miss. Project libraries, open-access JATS ingestion and project-scoped lexical retrieval. The deterministic literature flow (`services/literature_flow.py`) also runs as a cancellable background task. Dense retrieval, fusion, reranking and RAG are pending. |
 | Scientific Reasoning Engine | PL | `ScientificArgument` contract exists (premises, evidence, assumptions, relations, limitations, alternatives). |
 | Hypothesis Engine | PL | `Hypothesis` contract with falsifiability, confounders, revision history. |
-| Predictive Intelligence Engine | P | Mean baseline, linear, quadratic and exact Gaussian-process regression behind `PredictiveModelInterface`; seeded hold-out, cross-validated choice, test metrics, interval coverage, extrapolation labels (ADR-0007). Stateless: no model registry or stored `Prediction` records yet. |
+| Predictive Intelligence Engine | P | Mean baseline, linear, quadratic and exact Gaussian-process regression behind `PredictiveModelInterface`. Seeded hold-out, cross-validated choice, test metrics, interval coverage and extrapolation (ADR-0007). The experiment registry stores frozen predictions and data versions. Fitted estimators are recomputed. |
 | Causal Intelligence Engine | PL | Phase 4 (DoWhy, SCMs, DAGs). |
 | Mathematical & Computational Engine | P | Units/dimensions now; algebra, ODE/PDE, statistics later. |
-| Simulation Engine | IF | `SimulationBackend` + conservation-check contract. |
+| Simulation Engine | P | `engines/simulation/heat_diffusion.py` implements one real model through a typed REST route. The general `SimulationBackend` port and external solver lifecycle remain open. |
 | Advanced Biofabrication Engine | P | Rheology + nozzle physics implemented; CFD import, multimaterial, digital twin, imaging are later phases. |
 | Epistemic Engine | PL | `EpistemicClass` enum in use by claims. |
 | Scientific Validation Engine | IF | `ValidationEngine` port, `ValidationReport` with 7 explicit states and computational/experimental distinction. |

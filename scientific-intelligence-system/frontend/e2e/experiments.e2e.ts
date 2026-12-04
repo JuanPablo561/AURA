@@ -232,7 +232,7 @@ test("approves an update that the new measurements support, then switches back",
   await expect(model.getByText(/42 rows/)).toBeVisible();
   await expect(comparison).toHaveCount(0);
 
-  await model.getByLabel("Version", { exact: true }).selectOption("1");
+  await model.getByLabel("Version", { exact: true }).fill("1");
   await model.getByLabel("Reason for switching").fill("Checking that a rollback works.");
   await model.getByRole("button", { name: "Make this version active" }).click();
   await expect(model.getByText("Version 1 is active")).toBeVisible();
@@ -264,4 +264,41 @@ test("stores a dataset whose rows belong to batches and predicts from it", async
   await dataset.getByRole("button", { name: "Predict and store" }).click();
   await expect(dataset.getByRole("status")).toContainText("1 prediction(s) stored");
   await expect(page.getByText("Prediction, not a measurement", { exact: true })).toHaveCount(1);
+});
+
+test("pages datasets and names the source of a prediction when its dataset is off-page", async ({
+  page, request,
+}) => {
+  const project = await newProject(request, "Browser dataset pages");
+  const data = rows();
+  let oldest = "";
+  for (let index = 1; index <= 12; index++) {
+    const dataset = await send(request, `/projects/${project}/datasets`, {
+      name: `Synthetic material ${index}`, is_synthetic: true,
+      inputs: [
+        { name: "concentration", unit: "percent", values: data.map((row) => row.c) },
+        { name: "time", unit: "s", values: data.map((row) => row.t) },
+      ],
+      output: { name: "stiffness", unit: "kPa", values: data.map((row) => row.y + index) },
+    });
+    if (index === 1) oldest = dataset.id;
+  }
+  await send(request, `/projects/${project}/datasets/${oldest}/predictions`, {
+    query_points: [{ concentration: 10, time: 60 }],
+  });
+
+  await openExperiments(page, project);
+  const datasets = page.getByRole("region", { name: "Datasets", exact: true });
+  const pager = datasets.getByRole("navigation", { name: "Pages of datasets" });
+  const source = datasets.getByRole("heading", { name: "Synthetic material 1", exact: true });
+  await expect(pager).toContainText("Datasets 1 to 10, newest first");
+  await expect(datasets.getByRole("listitem")).toHaveCount(10);
+  await expect(source).toHaveCount(0);
+  await expect(page.getByText(/dataset Synthetic material 1 · frozen/)).toBeVisible();
+
+  await pager.getByRole("button", { name: "Next page" }).click();
+  await expect(pager).toContainText("Datasets 11 to 12, newest first");
+  await expect(source).toBeVisible();
+  await expect(datasets.getByRole("listitem")).toHaveCount(2);
+  await expect(pager.getByRole("button", { name: "Next page" })).toBeDisabled();
 });

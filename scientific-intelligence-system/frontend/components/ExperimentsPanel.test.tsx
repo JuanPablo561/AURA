@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
-  type Assessment, type Dataset, ExperimentsPanel, type ObservationView, type StoredPrediction,
+  type Assessment, type Dataset, DATASETS_PER_PAGE, ExperimentsPanel, type ObservationView,
+  type StoredPrediction,
 } from "./ExperimentsPanel";
 
 const { get, post, remove } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), remove: vi.fn() }));
@@ -189,6 +190,49 @@ it("shows stored predictions one page at a time, newest first", async () => {
   expect(next.disabled).toBe(true);
   await user.click(previous);
   expect(await within(pager).findByText("Predictions 21 to 40 of 45, newest first")).toBeTruthy();
+});
+
+it("pages datasets without reloading predictions and keeps off-page dataset names", async () => {
+  const count = DATASETS_PER_PAGE + 2;
+  let datasets = Array.from({ length: count }, (_, i) => ({
+    ...DATASET, id: `d${i + 1}`, name: `Hydrogel material ${i + 1}`,
+  }));
+  const linked = datasets[count - 1] as Dataset;
+  get.mockImplementation((path: string, query: { limit: number; offset: number }) => {
+    if (path.endsWith("/datasets")) {
+      return Promise.resolve(datasets.slice(query.offset, query.offset + query.limit));
+    }
+    if (path.endsWith(`/datasets/${linked.id}`)) return Promise.resolve({ dataset: linked, columns: {} });
+    if (path.endsWith("/predictions")) return Promise.resolve([{ ...PREDICTION, dataset_ids: [linked.id] }]);
+    if (path.endsWith("/prediction-assessment")) return Promise.resolve(EMPTY);
+    return Promise.reject(new Error(`unexpected GET ${path}`));
+  });
+  remove.mockImplementation((path: string) => {
+    datasets = datasets.filter((dataset) => !path.endsWith(`/datasets/${dataset.id}`));
+    return Promise.resolve();
+  });
+  const user = userEvent.setup();
+  render(<ExperimentsPanel projectId="proj" />);
+  expect(await screen.findByText(new RegExp(`dataset ${linked.name}`))).toBeTruthy();
+  expect(get).toHaveBeenCalledWith(`/projects/proj/datasets/${linked.id}`, { include_columns: false });
+  const pager = screen.getByRole("navigation", { name: "Pages of datasets" });
+  expect(within(pager).getByText("Datasets 1 to 10, newest first")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: linked.name })).toBeNull();
+
+  await user.click(within(pager).getByRole("button", { name: "Next page" }));
+  expect(await within(pager).findByText("Datasets 11 to 12, newest first")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: linked.name })).toBeTruthy();
+  expect(get.mock.calls.filter(([path]) => path === "/projects/proj/predictions")).toHaveLength(1);
+  expect((within(pager).getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled)
+    .toBe(true);
+
+  const remaining = datasets[DATASETS_PER_PAGE] as Dataset;
+  const item = screen.getByRole("heading", { name: remaining.name }).closest("li") as HTMLElement;
+  await user.click(within(item).getByRole("button", { name: "Delete dataset" }));
+  expect(await within(pager).findByText("Datasets 11 to 11, newest first")).toBeTruthy();
+  await user.click(within(pager).getByRole("button", { name: "Previous page" }));
+  expect(await within(pager).findByText("Datasets 1 to 10, newest first")).toBeTruthy();
+  expect(await screen.findByText(new RegExp(`dataset ${linked.name}`))).toBeTruthy();
 });
 it("stores how the rows of a dataset are related and says so afterwards", async () => {
   const state = { datasets: [] as Dataset[], predictions: [], assessment: EMPTY, observations: [] };

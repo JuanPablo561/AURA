@@ -16,6 +16,8 @@ DIMENSIONS: dict[str, str] = {
     "stress": "[mass]/[length]/[time]**2",
     "pressure": "[mass]/[length]/[time]**2",
     "length": "[length]",
+    "time": "[time]",
+    "temperature": "[temperature]",
     "flow_rate": "[length]**3/[time]",
     "velocity": "[length]/[time]",
     "density": "[mass]/[length]**3",

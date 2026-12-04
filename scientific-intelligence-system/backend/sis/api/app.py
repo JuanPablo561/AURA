@@ -27,6 +27,7 @@ from sqlalchemy import Engine
 from sis import __version__
 from sis.agents.registry import AgentRegistry, default_registry
 from sis.connectors.crossref import CrossrefConnector, user_agent
+from sis.connectors.datacite import DataCiteConnector
 from sis.connectors.europepmc import EuropePmcConnector
 from sis.connectors.http import ConnectorUnavailableError, HttpClient
 from sis.connectors.identifiers import InvalidIdentifierError
@@ -42,6 +43,7 @@ from sis.contracts import (
     ModelActivation,
     ModelEvaluation,
     ModelUpdate,
+    ModelUpdateStatus,
     Prediction,
     ProjectLibraryEntry,
     Provenance,
@@ -61,6 +63,7 @@ from sis.engines.capabilities import CAPABILITIES, Capability
 from sis.engines.mathematical.units import UnitError, is_known_unit, scalar_to_si, to_si
 from sis.engines.predictive import engine as predictive
 from sis.engines.predictive.models import MODEL_DESCRIPTIONS, MODEL_NAMES
+from sis.engines.simulation import heat_diffusion
 from sis.governance.audit import AuditLog
 from sis.interfaces import (
     CandidateExistsError,
@@ -120,6 +123,14 @@ class Services:
             transport=http_transport,
         )
         self.crossref = CrossrefConnector(self.crossref_http)
+        self.datacite_http = HttpClient(
+            settings.datacite_base_url,
+            user_agent=user_agent(),
+            timeout_seconds=settings.connector_timeout_seconds,
+            min_interval_seconds=settings.connector_min_interval_seconds,
+            transport=http_transport,
+        )
+        self.datacite = DataCiteConnector(self.datacite_http)
         self.europepmc_http = HttpClient(
             settings.europepmc_base_url,
             user_agent=user_agent(settings.connector_contact_email),
@@ -170,7 +181,7 @@ class Services:
 
     def close(self) -> None:
         self.flow_tasks.close()
-        for http in (self.crossref_http, self.europepmc_http, self.pubmed_http):
+        for http in (self.crossref_http, self.datacite_http, self.europepmc_http, self.pubmed_http):
             http.close()
         if self.engine is not None:
             self.engine.dispose()
@@ -293,6 +304,10 @@ class DatasetDetail(SISModel):
     columns: dict[str, list[float]]
 
 
+PageLimit = Annotated[int | None, Query(ge=1, le=200)]
+PageOffset = Annotated[int, Query(ge=0, le=2**63 - 1)]
+
+
 class StoredPredictionRequest(SISModel):
     query_points: list[dict[str, float]] = Field(min_length=1, max_length=200)
     models: list[str] | None = None
@@ -358,6 +373,11 @@ class ModelState(SISModel):
         description="Usable observations not in the active version."
     )
     min_new_observations: int
+    is_owner: bool = Field(description="Whether the caller owns the project.")
+    next_version: int = Field(description="Version number assigned on the next approval.")
+    pending_update: ModelUpdate | None = Field(
+        description="Undecided candidate, regardless of the page of updates."
+    )
     updates: list[ModelUpdate]
     history: list[ModelActivation]
 
@@ -472,7 +492,8 @@ class ReferenceVerifyRequest(SISModel):
 
 class ReferenceVerifyResponse(SISModel):
     scope: str = (
-        "Bibliographic check in Crossref (DOI) or PubMed (PMID), with optional title match. "
+        "Checks DOI records in Crossref and DataCite and PMID records in PubMed, "
+        "with optional title matching. "
         "Does not verify that a claim is supported by the cited work."
     )
     summary: dict[str, int]
@@ -956,9 +977,15 @@ def create_app(
         return stored
 
     @v1.get("/projects/{project_id}/datasets", tags=["experiments"])
-    def dataset_list(project_id: str, svc: Svc, user: User) -> list[ExperimentalDataset]:
+    def dataset_list(
+        project_id: str, svc: Svc, user: User,
+        limit: PageLimit = None, offset: PageOffset = 0, newest_first: bool = False,
+    ) -> list[ExperimentalDataset]:
+        """List dataset metadata, oldest first by default."""
         accessible_project(svc, user, project_id)
-        return svc.experiments.list_datasets(project_id)
+        return svc.experiments.list_datasets(
+            project_id, limit=limit, offset=offset, newest_first=newest_first,
+        )
 
     def stored_dataset(
         svc: Services, user: Principal, project_id: str, dataset_id: str
@@ -969,8 +996,24 @@ def create_app(
             raise HTTPException(404, "Dataset not found in this project.")
         return found
 
+    def dataset_metadata(
+        svc: Services, project_id: str, dataset_id: str,
+    ) -> ExperimentalDataset:
+        """Look up metadata after checking access to the project."""
+        dataset = svc.experiments.get_dataset_metadata(project_id, dataset_id)
+        if dataset is None:
+            raise HTTPException(404, "Dataset not found in this project.")
+        return dataset
+
     @v1.get("/projects/{project_id}/datasets/{dataset_id}", tags=["experiments"])
-    def dataset_get(project_id: str, dataset_id: str, svc: Svc, user: User) -> DatasetDetail:
+    def dataset_get(
+        project_id: str, dataset_id: str, svc: Svc, user: User,
+        include_columns: bool = True,
+    ) -> DatasetDetail:
+        """Read a dataset; with include_columns=false the columns map is empty."""
+        if not include_columns:
+            accessible_project(svc, user, project_id)
+            return DatasetDetail(dataset=dataset_metadata(svc, project_id, dataset_id), columns={})
         dataset, columns = stored_dataset(svc, user, project_id, dataset_id)
         return DatasetDetail(dataset=dataset, columns=columns)
 
@@ -1145,13 +1188,16 @@ def create_app(
         svc: Services, project_id: str, dataset_id: str
     ) -> tuple[int, ModelUpdate | None]:
         """Active data version of a dataset's model: 1 is the dataset alone."""
-        history = svc.experiments.list_activations(project_id, dataset_id)
-        if not history or history[-1].update_id is None:
+        latest = svc.experiments.list_activations(
+            project_id, dataset_id, limit=1, newest_first=True,
+        )
+        activation = latest[0] if latest else None
+        if activation is None or activation.update_id is None:
             return 1, None
-        update = svc.experiments.get_model_update(project_id, history[-1].update_id)
+        update = svc.experiments.get_model_update(project_id, activation.update_id)
         if update is None:
             raise HTTPException(409, "The active data version refers to a missing update.")
-        return history[-1].model_version, update
+        return activation.model_version, update
 
     def usable_observations(
         svc: Services, dataset: ExperimentalDataset
@@ -1185,12 +1231,19 @@ def create_app(
             )
 
     @v1.get("/projects/{project_id}/datasets/{dataset_id}/model", tags=["model-updates"])
-    def model_state(project_id: str, dataset_id: str, svc: Svc, user: User) -> ModelState:
-        """Which data version predictions from this dataset use, its history, and every
-        proposed update."""
-        dataset, _ = stored_dataset(svc, user, project_id, dataset_id)
+    def model_state(
+        project_id: str, dataset_id: str, svc: Svc, user: User,
+        updates_limit: PageLimit = None, updates_offset: PageOffset = 0,
+        history_limit: PageLimit = None, history_offset: PageOffset = 0,
+    ) -> ModelState:
+        """Read the active data version, with independent pages of updates and activations."""
+        project = accessible_project(svc, user, project_id)
+        dataset = dataset_metadata(svc, project_id, dataset_id)
         version, update = active_model(svc, project_id, dataset_id)
         in_use = set(update.result_ids) if update else set()
+        pending = svc.experiments.list_model_updates(
+            project_id, dataset_id, limit=1, update_status=ModelUpdateStatus.CANDIDATE,
+        )
         return ModelState(
             active_version=version, active_update_id=update.id if update else None,
             n_training_rows=update.n_rows_after if update else dataset.n_rows,
@@ -1198,8 +1251,15 @@ def create_app(
                 1 for i in usable_observations(svc, dataset) if i not in in_use
             ),
             min_new_observations=model_updates.MIN_NEW_OBSERVATIONS,
-            updates=svc.experiments.list_model_updates(project_id, dataset_id),
-            history=svc.experiments.list_activations(project_id, dataset_id),
+            is_owner=project.owner_id == user.user_id,
+            next_version=svc.experiments.next_model_version(project_id, dataset_id),
+            pending_update=pending[0] if pending else None,
+            updates=svc.experiments.list_model_updates(
+                project_id, dataset_id, limit=updates_limit, offset=updates_offset,
+            ),
+            history=svc.experiments.list_activations(
+                project_id, dataset_id, limit=history_limit, offset=history_offset,
+            ),
         )
 
     @v1.post(
@@ -1265,16 +1325,11 @@ def create_app(
         if candidate is None:
             raise HTTPException(404, "Model update not found in this project.")
         version, _ = active_model(svc, project_id, candidate.dataset_id)
-        approved = [
-            u.model_version for u in
-            svc.experiments.list_model_updates(project_id, candidate.dataset_id)
-            if u.model_version is not None
-        ]
         try:
             decided, activation = model_updates.decide(
                 candidate, approve=body.approve, reason=body.reason,
                 decided_by=user.user_id, active_version=version,
-                next_version=max(approved, default=1) + 1,
+                next_version=svc.experiments.next_model_version(project_id, candidate.dataset_id),
             )
             if activation is not None:  # the approved rows must still match their hash
                 found = svc.experiments.get_dataset(project_id, candidate.dataset_id)
@@ -1313,9 +1368,8 @@ def create_app(
         version, _ = active_model(svc, project_id, dataset_id)
         if body.to_version == version:
             raise HTTPException(409, f"Version {version} is already the active one.")
-        target = next(
-            (u for u in svc.experiments.list_model_updates(project_id, dataset_id)
-             if u.model_version == body.to_version), None,
+        target = svc.experiments.get_model_update_by_version(
+            project_id, dataset_id, body.to_version,
         )
         if body.to_version != 1 and target is None:
             raise HTTPException(422, f"There is no approved data version {body.to_version}.")
@@ -1336,11 +1390,13 @@ def create_app(
 
     @v1.get("/projects/{project_id}/datasets/{dataset_id}/monitoring", tags=["model-updates"])
     def dataset_monitoring(
-        project_id: str, dataset_id: str, svc: Svc, user: User
+        project_id: str, dataset_id: str, svc: Svc, user: User,
+        limit: PageLimit = None, offset: PageOffset = 0,
     ) -> MonitoringReport:
         """Drift over time and an advisory interval factor, from observations recorded
         against predictions of the active data version. Changes nothing."""
-        stored_dataset(svc, user, project_id, dataset_id)
+        accessible_project(svc, user, project_id)
+        dataset_metadata(svc, project_id, dataset_id)
         version, _ = active_model(svc, project_id, dataset_id)
         drift, calibration = monitor(svc, project_id, dataset_id, version)
         applied = active_calibration(svc, project_id, dataset_id, version)
@@ -1349,7 +1405,7 @@ def create_app(
             applied_factor=applied.factor if applied else 1.0,
             applied_calibration_id=applied.id if applied else None,
             calibration_history=svc.experiments.list_interval_calibrations(
-                project_id, dataset_id
+                project_id, dataset_id, limit=limit, offset=offset,
             ),
         )
 
@@ -1378,13 +1434,12 @@ def create_app(
     def active_calibration(
         svc: Services, project_id: str, dataset_id: str, version: int
     ) -> IntervalCalibration | None:
-        history = [
-            c for c in svc.experiments.list_interval_calibrations(project_id, dataset_id)
-            if c.model_version == version
-        ]
-        if not history or history[-1].kind is CalibrationKind.WITHDRAW:
+        latest = svc.experiments.list_interval_calibrations(
+            project_id, dataset_id, limit=1, newest_first=True, version=version,
+        )
+        if not latest or latest[0].kind is CalibrationKind.WITHDRAW:
             return None
-        return history[-1]
+        return latest[0]
 
     def record_calibration(
         svc: Services, user: Principal, dataset: ExperimentalDataset, version: int,
@@ -1525,14 +1580,13 @@ def create_app(
     def references_verify(
         body: ReferenceVerifyRequest, svc: Svc, user: User
     ) -> ReferenceVerifyResponse:
-        """Verify the citations in order, using Crossref for DOIs and PubMed for PMIDs."""
+        """Verify citations in order. Check DataCite when Crossref has no DOI record."""
         for reference in body.references:
             if reference.title:
                 screen(svc, user, reference.title, "references.verify")
         results = [
-            verify_reference(
-                reference, svc.crossref if isinstance(reference, ReferenceInput) else svc.pubmed
-            )
+            verify_reference(reference, svc.crossref, fallback=svc.datacite)
+            if isinstance(reference, ReferenceInput) else verify_reference(reference, svc.pubmed)
             for reference in body.references
         ]
         summary: dict[str, int] = {}
@@ -1663,6 +1717,19 @@ def create_app(
         except ValueError as exc:  # UnitError is a ValueError
             raise HTTPException(422, str(exc)) from exc
         audit(svc, user.user_id, "flow.power_law_pipe", "computation", "success")
+        return result
+
+    @v1.post("/simulations/heat-diffusion", tags=["simulation"])
+    def simulate_heat_diffusion(
+        body: heat_diffusion.HeatDiffusionRequest, svc: Svc, user: User
+    ) -> heat_diffusion.HeatDiffusionResult:
+        try:
+            result = heat_diffusion.solve(body)
+        except (UnitError, heat_diffusion.HeatDiffusionInputError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        audit(svc, user.user_id, "simulation.heat_diffusion", "computation", "success",
+              details={"cells": len(body.initial_temperature), "snapshots": body.snapshots,
+                       "energy_conserved": result.conservation_check.passed})
         return result
 
     @v1.get("/audit", tags=["audit"])

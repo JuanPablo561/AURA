@@ -43,6 +43,10 @@ def _dataset_id(prediction: Prediction) -> str:
     return prediction.dataset_ids[0]
 
 
+def _page[T](items: list[T], offset: int, limit: int | None) -> list[T]:
+    return items[offset:] if limit is None else items[offset:offset + limit]
+
+
 class InMemoryExperimentStore(ExperimentRepository):
     """Volatile; same rules as the PostgreSQL store. Lost at restart."""
 
@@ -67,10 +71,21 @@ class InMemoryExperimentStore(ExperimentRepository):
             self._datasets[dataset.id] = (dataset, {k: list(v) for k, v in columns.items()})
             return dataset, True
 
-    def list_datasets(self, project_id: str) -> list[ExperimentalDataset]:
+    def list_datasets(
+        self, project_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+    ) -> list[ExperimentalDataset]:
         with self._lock:
             found = [d for d, _ in self._datasets.values() if d.project_id == project_id]
-        return sorted(found, key=lambda d: (d.created_at, d.id))
+        found.sort(key=lambda d: (d.created_at, d.id), reverse=newest_first)
+        return _page(found, offset, limit)
+
+    def get_dataset_metadata(
+        self, project_id: str, dataset_id: str,
+    ) -> ExperimentalDataset | None:
+        with self._lock:
+            entry = self._datasets.get(dataset_id)
+            return entry[0] if entry is not None and entry[0].project_id == project_id else None
 
     def get_dataset(
         self, project_id: str, dataset_id: str
@@ -113,7 +128,7 @@ class InMemoryExperimentStore(ExperimentRepository):
                 and (dataset_id is None or dataset_id in p.dataset_ids)
             ]
         found.sort(key=lambda p: (p.generated_at, p.id), reverse=newest_first)
-        return found[offset:] if limit is None else found[offset:offset + limit]
+        return _page(found, offset, limit)
 
     def count_predictions(self, project_id: str, dataset_id: str | None = None) -> int:
         return len(self.list_predictions(project_id, dataset_id))
@@ -159,11 +174,38 @@ class InMemoryExperimentStore(ExperimentRepository):
             found = self._updates.get(update_id)
             return found if found is not None and found.project_id == project_id else None
 
-    def list_model_updates(self, project_id: str, dataset_id: str) -> list[ModelUpdate]:
+    def list_model_updates(
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0,
+        update_status: ModelUpdateStatus | None = None,
+    ) -> list[ModelUpdate]:
         with self._lock:
-            found = [u for u in self._updates.values()
-                     if (u.project_id, u.dataset_id) == (project_id, dataset_id)]
-        return sorted(found, key=lambda u: (u.created_at, u.id))
+            found = [
+                u for u in self._updates.values()
+                if (u.project_id, u.dataset_id) == (project_id, dataset_id)
+                and (update_status is None or u.status is update_status)
+            ]
+        found.sort(key=lambda u: (u.created_at, u.id))
+        return _page(found, offset, limit)
+
+    def next_model_version(self, project_id: str, dataset_id: str) -> int:
+        with self._lock:
+            versions = (
+                u.model_version for u in self._updates.values()
+                if (u.project_id, u.dataset_id) == (project_id, dataset_id)
+                and u.model_version is not None
+            )
+            return max(versions, default=1) + 1
+
+    def get_model_update_by_version(
+        self, project_id: str, dataset_id: str, version: int,
+    ) -> ModelUpdate | None:
+        with self._lock:
+            return next((
+                u for u in self._updates.values()
+                if (u.project_id, u.dataset_id, u.model_version)
+                == (project_id, dataset_id, version)
+            ), None)
 
     def decide_model_update(
         self, update: ModelUpdate, activation: ModelActivation | None
@@ -184,11 +226,15 @@ class InMemoryExperimentStore(ExperimentRepository):
                 raise ValueError("the dataset of this activation does not exist")
             self._activations.append(activation)
 
-    def list_activations(self, project_id: str, dataset_id: str) -> list[ModelActivation]:
+    def list_activations(
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+    ) -> list[ModelActivation]:
         with self._lock:
             found = [a for a in self._activations
                      if (a.project_id, a.dataset_id) == (project_id, dataset_id)]
-        return sorted(found, key=lambda a: (a.created_at, a.id))
+        found.sort(key=lambda a: (a.created_at, a.id), reverse=newest_first)
+        return _page(found, offset, limit)
 
     def add_interval_calibration(self, calibration: IntervalCalibration) -> None:
         with self._lock:
@@ -198,12 +244,18 @@ class InMemoryExperimentStore(ExperimentRepository):
             self._calibrations.append(calibration)
 
     def list_interval_calibrations(
-        self, project_id: str, dataset_id: str
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+        version: int | None = None,
     ) -> list[IntervalCalibration]:
         with self._lock:
-            found = [c for c in self._calibrations
-                     if (c.project_id, c.dataset_id) == (project_id, dataset_id)]
-        return sorted(found, key=lambda c: (c.created_at, c.id))
+            found = [
+                c for c in self._calibrations
+                if (c.project_id, c.dataset_id) == (project_id, dataset_id)
+                and (version is None or c.model_version == version)
+            ]
+        found.sort(key=lambda c: (c.created_at, c.id), reverse=newest_first)
+        return _page(found, offset, limit)
 
     def forget_project(self, project_id: str) -> None:
         with self._lock:
@@ -255,16 +307,33 @@ class SqlExperimentStore(ExperimentRepository):
                 return ExperimentalDataset.model_validate(row.snapshot), False
         return dataset, True
 
-    def list_datasets(self, project_id: str) -> list[ExperimentalDataset]:
+    def list_datasets(
+        self, project_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+    ) -> list[ExperimentalDataset]:
+        order = (DatasetRow.created_at, DatasetRow.id)
         statement = (
-            select(DatasetRow).where(DatasetRow.project_id == project_id)
-            .order_by(DatasetRow.created_at, DatasetRow.id)
+            select(DatasetRow.snapshot).where(DatasetRow.project_id == project_id)
+            .order_by(*(c.desc() for c in order) if newest_first else order)
+            .offset(offset).limit(limit)
         )
         with self._sessions() as session:
             return [
-                ExperimentalDataset.model_validate(row.snapshot)
-                for row in session.scalars(statement)
+                ExperimentalDataset.model_validate(snapshot)
+                for snapshot in session.scalars(statement)
             ]
+
+    def get_dataset_metadata(
+        self, project_id: str, dataset_id: str,
+    ) -> ExperimentalDataset | None:
+        if _ID.fullmatch(dataset_id) is None:
+            return None
+        statement = select(DatasetRow.snapshot).where(
+            DatasetRow.id == dataset_id, DatasetRow.project_id == project_id,
+        )
+        with self._sessions() as session:
+            snapshot = session.scalar(statement)
+            return None if snapshot is None else ExperimentalDataset.model_validate(snapshot)
 
     def _dataset_row(self, session: Session, project_id: str, dataset_id: str) -> DatasetRow | None:
         if _ID.fullmatch(dataset_id) is None:
@@ -405,15 +474,46 @@ class SqlExperimentStore(ExperimentRepository):
             ))
             return None if row is None else ModelUpdate.model_validate(row.snapshot)
 
-    def list_model_updates(self, project_id: str, dataset_id: str) -> list[ModelUpdate]:
-        statement = (
-            select(ModelUpdateRow)
-            .where(ModelUpdateRow.project_id == project_id,
-                   ModelUpdateRow.dataset_id == dataset_id)
-            .order_by(ModelUpdateRow.created_at, ModelUpdateRow.id)
+    def list_model_updates(
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0,
+        update_status: ModelUpdateStatus | None = None,
+    ) -> list[ModelUpdate]:
+        statement = select(ModelUpdateRow.snapshot).where(
+            ModelUpdateRow.project_id == project_id, ModelUpdateRow.dataset_id == dataset_id,
+        )
+        if update_status is not None:
+            statement = statement.where(ModelUpdateRow.status == update_status.value)
+        statement = statement.order_by(
+            ModelUpdateRow.created_at, ModelUpdateRow.id,
+        ).offset(offset).limit(limit)
+        with self._sessions() as session:
+            return [ModelUpdate.model_validate(snapshot) for snapshot in session.scalars(statement)]
+
+    def next_model_version(self, project_id: str, dataset_id: str) -> int:
+        statement = select(func.max(ModelUpdateRow.snapshot["model_version"].as_integer())).where(
+            ModelUpdateRow.project_id == project_id, ModelUpdateRow.dataset_id == dataset_id,
+            ModelUpdateRow.status == ModelUpdateStatus.APPROVED.value,
         )
         with self._sessions() as session:
-            return [ModelUpdate.model_validate(r.snapshot) for r in session.scalars(statement)]
+            highest = session.scalar(statement)
+            return (int(highest) if highest is not None else 1) + 1
+
+    def get_model_update_by_version(
+        self, project_id: str, dataset_id: str, version: int,
+    ) -> ModelUpdate | None:
+        statement = (
+            select(ModelUpdateRow.snapshot)
+            .where(
+                ModelUpdateRow.project_id == project_id, ModelUpdateRow.dataset_id == dataset_id,
+                ModelUpdateRow.status == ModelUpdateStatus.APPROVED.value,
+                ModelUpdateRow.snapshot["model_version"].as_integer() == version,
+            )
+            .order_by(ModelUpdateRow.created_at, ModelUpdateRow.id).limit(1)
+        )
+        with self._sessions() as session:
+            snapshot = session.scalar(statement)
+            return None if snapshot is None else ModelUpdate.model_validate(snapshot)
 
     @staticmethod
     def _activation_row(activation: ModelActivation) -> ModelActivationRow:
@@ -451,16 +551,21 @@ class SqlExperimentStore(ExperimentRepository):
         except IntegrityError as exc:
             raise ValueError("the project or dataset of this activation is gone") from exc
 
-    def list_activations(self, project_id: str, dataset_id: str) -> list[ModelActivation]:
+    def list_activations(
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+    ) -> list[ModelActivation]:
+        order = (ModelActivationRow.created_at, ModelActivationRow.id)
         statement = (
-            select(ModelActivationRow)
+            select(ModelActivationRow.snapshot)
             .where(ModelActivationRow.project_id == project_id,
                    ModelActivationRow.dataset_id == dataset_id)
-            .order_by(ModelActivationRow.created_at, ModelActivationRow.id)
+            .order_by(*(c.desc() for c in order) if newest_first else order)
+            .offset(offset).limit(limit)
         )
         with self._sessions() as session:
             return [
-                ModelActivation.model_validate(r.snapshot) for r in session.scalars(statement)
+                ModelActivation.model_validate(snapshot) for snapshot in session.scalars(statement)
             ]
 
     def add_interval_calibration(self, calibration: IntervalCalibration) -> None:
@@ -479,18 +584,26 @@ class SqlExperimentStore(ExperimentRepository):
             raise ValueError("the project or dataset of this calibration is gone") from exc
 
     def list_interval_calibrations(
-        self, project_id: str, dataset_id: str
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+        version: int | None = None,
     ) -> list[IntervalCalibration]:
-        statement = (
-            select(IntervalCalibrationRow)
-            .where(IntervalCalibrationRow.project_id == project_id,
-                   IntervalCalibrationRow.dataset_id == dataset_id)
-            .order_by(IntervalCalibrationRow.created_at, IntervalCalibrationRow.id)
+        statement = select(IntervalCalibrationRow.snapshot).where(
+            IntervalCalibrationRow.project_id == project_id,
+            IntervalCalibrationRow.dataset_id == dataset_id,
         )
+        if version is not None:
+            statement = statement.where(
+                IntervalCalibrationRow.snapshot["model_version"].as_integer() == version,
+            )
+        order = (IntervalCalibrationRow.created_at, IntervalCalibrationRow.id)
+        statement = statement.order_by(
+            *(c.desc() for c in order) if newest_first else order,
+        ).offset(offset).limit(limit)
         with self._sessions() as session:
             return [
-                IntervalCalibration.model_validate(r.snapshot)
-                for r in session.scalars(statement)
+                IntervalCalibration.model_validate(snapshot)
+                for snapshot in session.scalars(statement)
             ]
 
     def forget_project(self, project_id: str) -> None:

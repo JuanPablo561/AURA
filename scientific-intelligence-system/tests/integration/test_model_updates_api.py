@@ -204,6 +204,17 @@ def test_rejection_keeps_the_current_version_and_allows_a_new_candidate(
     assert second.json()["n_rows_after"] == 40
     assert [u["status"] for u in client.get(state_url, headers=BOB).json()["updates"]] == [
         "rejected", "candidate"]
+    oldest = client.get(state_url, headers=BOB, params={"updates_limit": 1}).json()
+    assert oldest["updates"] == [rejected.json()]
+    assert oldest["pending_update"] == second.json()
+    assert oldest["next_version"] == 2
+    next_page = client.get(
+        state_url, headers=BOB, params={"updates_limit": 1, "updates_offset": 1},
+    ).json()
+    assert next_page["updates"] == [second.json()]
+    assert client.get(
+        state_url, headers=BOB, params={"updates_limit": 0},
+    ).status_code == 422
 
 
 def test_only_the_owner_decides_and_a_reason_is_required(client: TestClient) -> None:
@@ -226,6 +237,9 @@ def test_only_the_owner_decides_and_a_reason_is_required(client: TestClient) -> 
                        json={"to_version": 1, "reason": REASON}).status_code == 403
     state = client.get(_urls(project, dataset)[0], headers=BOB).json()
     assert state["active_version"] == 1 and state["updates"][0]["status"] == "candidate"
+    assert state["is_owner"] is True
+    member = client.get(_urls(project, dataset)[0], headers=CAROL).json()
+    assert member["is_owner"] is False
     assert _decide(client, project, update, True).status_code == 200
 
 
@@ -277,6 +291,15 @@ def test_rollback_restores_the_earlier_version_and_keeps_the_history(
     assert [(h["model_version"], h["kind"]) for h in state["history"]] == [
         (2, "approval"), (1, "rollback")]
     assert state["updates"][0]["status"] == "approved"  # the record of v2 stays
+    page = client.get(state_url, headers=BOB, params={
+        "updates_limit": 1, "updates_offset": 1, "history_limit": 1, "history_offset": 1,
+    }).json()
+    assert page["updates"] == [] and page["history"] == state["history"][1:]
+    assert page["active_version"] == 1 and page["next_version"] == 3
+    assert page["pending_update"] is None
+    assert client.get(
+        state_url, headers=BOB, params={"history_offset": -1},
+    ).status_code == 422
     restored = _predict(client, project, dataset, [14.0])[0]
     assert restored["model_version"] == "0.1.0"
     assert restored["central"] == original["central"]
@@ -481,6 +504,18 @@ def test_owner_applies_and_withdraws_an_interval_factor(client: TestClient) -> N
     history = client.get(monitoring_url, headers=BOB).json()
     assert history["applied_factor"] == 1.0
     assert [c["kind"] for c in history["calibration_history"]] == ["apply", "withdraw"]
+    first_page = client.get(
+        monitoring_url, headers=BOB, params={"limit": 1, "offset": 0},
+    ).json()
+    assert first_page["calibration_history"] == [entry]
+    assert first_page["applied_factor"] == 1.0 and first_page["applied_calibration_id"] is None
+    second_page = client.get(
+        monitoring_url, headers=BOB, params={"limit": 1, "offset": 1},
+    ).json()
+    assert second_page["calibration_history"] == [withdrawn.json()]
+    assert client.get(
+        monitoring_url, headers=BOB, params={"limit": 201},
+    ).status_code == 422
 
     events = client.get("/api/v1/audit", headers=ADMIN).json()
     assert any(e["action"] == "interval_calibration.apply" and e["outcome"] == "success"

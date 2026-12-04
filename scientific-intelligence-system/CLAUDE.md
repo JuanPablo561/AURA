@@ -58,14 +58,13 @@ python -m alembic upgrade head
 python -m uvicorn sis.api.app:create_app --factory --app-dir backend
 ```
 
-Frontend (from `frontend/`): `npm install`, `npm test`, `npm run typecheck`,
+Frontend (from `frontend/`): `npm ci`, `npm test`, `npm run typecheck`,
 `npm run build`, `npm run dev`. It needs the API running on `SIS_API_URL` (default
 `http://127.0.0.1:8000`).
 
-On this machine the virtual environment lives at `C:\Users\YOUR_USER\.venvs\sis` (short path:
-the session folder is too deep for compiled extensions), so the interpreter is
-`C:\Users\YOUR_USER\.venvs\sis\Scripts\python.exe`. PostgreSQL must be running for the
-PostgreSQL half of the test suite: see [docs/operations/POSTGRES.md](docs/operations/POSTGRES.md).
+Activate the project's Python environment before running Playwright. Configure a
+dedicated PostgreSQL test database to run the PostgreSQL half of the suite.
+[PostgreSQL setup](docs/operations/POSTGRES.md)
 
 Persistence rules: schema changes only through hand-written Alembic migrations; the app
 never migrates itself; tests run only against a database named `*_test`; every repository

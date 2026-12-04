@@ -146,7 +146,7 @@ export default function ProjectPage() {
         {tab === "flow" && <FlowPanel projectId={id} />}
         {tab === "library" && <LibraryPanel projectId={id} />}
         {tab === "search" && <SearchPanel projectId={id} />}
-        {tab === "experiments" && <ExperimentsPanel projectId={id} />}
+        {tab === "experiments" && <ExperimentsPanel key={id} projectId={id} />}
       </section>
 
       <section className="stack measure" aria-label="Delete this project">

@@ -1,8 +1,9 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { ModelUpdatesPanel } from "@/components/ModelUpdatesPanel";
+import { Pager } from "@/components/Pager";
 import { parseTable } from "@/components/PredictionPanel";
 import { Failure } from "@/components/records";
 import { type Relation, RowRelationFields, relationPayload } from "@/components/RowRelation";
@@ -53,27 +54,9 @@ interface PredictionDetail {
   intact: boolean; n_observations: number; observations: ObservationView[];
 }
 
+export const DATASETS_PER_PAGE = 10;
 export const PREDICTIONS_PER_PAGE = 20;
 export const MEASUREMENTS_PER_PAGE = 50;
-
-/** Previous / next over a list the API returns one page at a time. */
-function Pager({ label, noun, order, offset, shown, total, size, onMove }: {
-  label: string; noun: string; order: string; offset: number; shown: number; total: number;
-  size: number; onMove: (offset: number) => void;
-}) {
-  if (total <= size && offset === 0) return null;
-  return (
-    <nav aria-label={label} className="row">
-      <span className="small muted">
-        {noun} {offset + 1} to {offset + shown} of {total}, {order}
-      </span>
-      <button className="linkish" type="button" disabled={offset === 0}
-        onClick={() => onMove(Math.max(0, offset - size))}>Previous page</button>
-      <button className="linkish" type="button" disabled={offset + shown >= total}
-        onClick={() => onMove(offset + size)}>Next page</button>
-    </nav>
-  );
-}
 
 export interface Assessment {
   n_predictions: number;
@@ -200,8 +183,8 @@ function AddDataset({ projectId, onAdded }: { projectId: string; onAdded: () => 
   );
 }
 
-function DatasetItem({ projectId, dataset, onChanged }: {
-  projectId: string; dataset: Dataset; onChanged: () => void;
+function DatasetItem({ projectId, dataset, onPredicted, onRemoved }: {
+  projectId: string; dataset: Dataset; onPredicted: () => void; onRemoved: () => void;
 }) {
   const [points, setPoints] = useState("");
   const [busy, setBusy] = useState(false);
@@ -233,7 +216,7 @@ function DatasetItem({ projectId, dataset, onChanged }: {
         `/projects/${projectId}/datasets/${dataset.id}/predictions`, { query_points: queryPoints },
       ));
       setPoints("");
-      onChanged();
+      onPredicted();
     } catch (caught) {
       setError(failure(caught));
     } finally {
@@ -245,7 +228,7 @@ function DatasetItem({ projectId, dataset, onChanged }: {
     setError(null);
     try {
       await api.delete(`/projects/${projectId}/datasets/${dataset.id}`);
-      onChanged();
+      onRemoved();
     } catch (caught) {
       setError(failure(caught));
     }
@@ -463,70 +446,136 @@ function AssessmentSummary({ assessment }: { assessment: Assessment }) {
 
 /** Datasets of a project, predictions frozen from them, and measurements recorded later. */
 export function ExperimentsPanel({ projectId }: { projectId: string }) {
-  const [datasets, setDatasets] = useState<Dataset[] | null>(null);
+  const [datasetPage, setDatasetPage] = useState<{ rows: Dataset[]; offset: number } | null>(null);
   const [predictions, setPredictions] = useState<StoredPrediction[]>([]);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
-  const [error, setError] = useState<{ message: string } | null>(null);
+  const [linkedNames, setLinkedNames] = useState<Record<string, string>>({});
+  const [datasetError, setDatasetError] = useState<{ message: string } | null>(null);
+  const [predictionError, setPredictionError] = useState<{ message: string } | null>(null);
+  const [loadingDatasets, setLoadingDatasets] = useState(false);
+  const [loadingPredictions, setLoadingPredictions] = useState(false);
+  const datasetRequest = useRef(0);
+  const predictionRequest = useRef(0);
+  const base = `/projects/${projectId}`;
+  const [predictionOffset, setPredictionOffset] = useState(0);
 
-  const [offset, setOffset] = useState(0);
+  const loadDatasets = useCallback(async (offset: number) => {
+    const request = ++datasetRequest.current;
+    setLoadingDatasets(true);
+    setDatasetError(null);
+    const page = (at: number) => api.get<Dataset[]>(`${base}/datasets`, {
+      limit: DATASETS_PER_PAGE + 1, offset: at, newest_first: true,
+    });
+    try {
+      let rows = await page(offset);
+      if (rows.length === 0 && offset > 0) {
+        offset = 0;
+        rows = await page(offset);
+      }
+      if (request === datasetRequest.current) setDatasetPage({ rows, offset });
+    } catch (caught) {
+      if (request === datasetRequest.current) setDatasetError(failure(caught));
+    } finally {
+      if (request === datasetRequest.current) setLoadingDatasets(false);
+    }
+  }, [base]);
 
-  const load = useCallback((at: number) => {
-    const base = `/projects/${projectId}`;
+  const loadPredictions = useCallback((at: number) => {
+    const request = ++predictionRequest.current;
+    setLoadingPredictions(true);
+    setPredictionError(null);
     Promise.all([
-      api.get<Dataset[]>(`${base}/datasets`),
       api.get<StoredPrediction[]>(`${base}/predictions`, {
         limit: PREDICTIONS_PER_PAGE, offset: at, newest_first: true,
       }),
       api.get<Assessment>(`${base}/prediction-assessment`),
-    ]).then(([nextDatasets, nextPredictions, nextAssessment]) => {
-      if (nextPredictions.length === 0 && at > 0) { load(0); return; }  // page emptied
-      setDatasets(nextDatasets);
+    ]).then(([nextPredictions, nextAssessment]) => {
+      if (request !== predictionRequest.current) return;
+      if (nextPredictions.length === 0 && at > 0) { loadPredictions(0); return; }
       setPredictions(nextPredictions);
       setAssessment(nextAssessment);
-      setOffset(at);
-    }, (caught) => setError(failure(caught)));
-  }, [projectId]);
+      setPredictionOffset(at);
+    }, (caught) => {
+      if (request === predictionRequest.current) setPredictionError(failure(caught));
+    }).finally(() => {
+      if (request === predictionRequest.current) setLoadingPredictions(false);
+    });
+  }, [base]);
 
-  useEffect(() => load(0), [load]);
-  // A new prediction is the newest, so the list goes back to its first page.
-  const toFirst = useCallback(() => load(0), [load]);
-  const reload = useCallback(() => load(offset), [load, offset]);
+  useEffect(() => { void loadDatasets(0); loadPredictions(0); }, [loadDatasets, loadPredictions]);
+  useEffect(() => {
+    if (!datasetPage) return;
+    const visibleIds = new Set(datasetPage.rows.map((dataset) => dataset.id));
+    const missingIds = [...new Set(predictions.flatMap((prediction) => prediction.dataset_ids))]
+      .filter((datasetId) => !visibleIds.has(datasetId));
+    if (missingIds.length === 0) return;
+    let current = true;
+    void Promise.all(missingIds.map(async (datasetId) => {
+      try {
+        const { dataset } = await api.get<{ dataset: Dataset }>(
+          `${base}/datasets/${datasetId}`, { include_columns: false },
+        );
+        return [datasetId, dataset.name] as const;
+      } catch {
+        // The stored ID still identifies the dataset when its name could not be read.
+        return [datasetId, datasetId] as const;
+      }
+    })).then((names) => { if (current) setLinkedNames(Object.fromEntries(names)); });
+    return () => { current = false; };
+  }, [base, datasetPage, predictions]);
 
-  if (error) return <Failure error={error} />;
-  if (!datasets) return <p className="muted">Loading datasets…</p>;
-  const names = Object.fromEntries(datasets.map((dataset) => [dataset.id, dataset.name]));
+  const datasets = datasetPage?.rows.slice(0, DATASETS_PER_PAGE) ?? [];
+  const names = { ...linkedNames, ...Object.fromEntries(
+    (datasetPage?.rows ?? []).map((dataset) => [dataset.id, dataset.name]),
+  ) };
 
   return (
     <div className="stack-lg prediction-results">
-      <section className="stack" aria-labelledby="datasets-heading">
+      <section className="stack" aria-labelledby="datasets-heading" aria-busy={loadingDatasets}>
         <h2 id="datasets-heading">Datasets</h2>
-        {datasets.length === 0 && (
+        {datasetError && <Failure error={datasetError} />}
+        {!datasetPage && !datasetError && <p className="muted">Loading datasets…</p>}
+        {datasetPage && datasets.length === 0 && (
           <p className="muted measure">
             No dataset yet. Add a table of measurements to predict from it and keep the
             predictions for later checking.
           </p>
         )}
+        {datasetPage && (
+          <Pager label="Pages of datasets" noun="Datasets" order="newest first"
+            offset={datasetPage.offset} shown={datasets.length} size={DATASETS_PER_PAGE}
+            hasNext={datasetPage.rows.length > DATASETS_PER_PAGE} busy={loadingDatasets}
+            onMove={loadDatasets} />
+        )}
         <ul className="list">
           {datasets.map((dataset) => (
-            <DatasetItem key={dataset.id} projectId={projectId} dataset={dataset} onChanged={toFirst} />
+            <DatasetItem key={dataset.id} projectId={projectId} dataset={dataset}
+              onPredicted={() => loadPredictions(0)}
+              onRemoved={() => { void loadDatasets(datasetPage?.offset ?? 0); }} />
           ))}
         </ul>
-        <AddDataset projectId={projectId} onAdded={reload} />
+        <AddDataset projectId={projectId} onAdded={() => { void loadDatasets(0); }} />
       </section>
 
-      <section className="stack" aria-labelledby="stored-heading">
+      <section className="stack" aria-labelledby="stored-heading" aria-busy={loadingPredictions}>
         <h2 id="stored-heading">Stored predictions</h2>
+        {predictionError && <Failure error={predictionError} />}
         {assessment && predictions.length > 0 && <AssessmentSummary assessment={assessment} />}
-        {predictions.length === 0 && <p className="muted">No stored prediction yet.</p>}
+        {!loadingPredictions && !predictionError && predictions.length === 0
+          && <p className="muted">No stored prediction yet.</p>}
         <Pager label="Pages of stored predictions" noun="Predictions" order="newest first"
-          offset={offset} shown={predictions.length}
+          offset={predictionOffset} shown={predictions.length}
           total={assessment?.n_predictions ?? predictions.length}
-          size={PREDICTIONS_PER_PAGE} onMove={load} />
+          size={PREDICTIONS_PER_PAGE} onMove={loadPredictions} busy={loadingPredictions} />
         <ul className="list">
-          {predictions.map((prediction) => (
-            <PredictionItem key={prediction.id} projectId={projectId} prediction={prediction}
-              datasetName={names[prediction.dataset_ids[0] ?? ""] ?? "unknown"} onObserved={reload} />
-          ))}
+          {predictions.map((prediction) => {
+            const datasetId = prediction.dataset_ids[0];
+            return (
+              <PredictionItem key={prediction.id} projectId={projectId} prediction={prediction}
+                datasetName={datasetId ? names[datasetId] ?? datasetId : "unknown"}
+                onObserved={() => loadPredictions(predictionOffset)} />
+            );
+          })}
         </ul>
       </section>
     </div>

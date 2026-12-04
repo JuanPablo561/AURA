@@ -37,8 +37,8 @@ are unimplemented, and no phase is "done" without executed tests.
       fragment keeping source, identifier, location, date (**ingestion of open-access
       full text and sparse retrieval done 2026-12-03**; dense retrieval, fusion and
       reranking open)
-- [x] Bibliographic reference verification against Crossref and PubMed, with retraction
-  and preprint information from the source records
+- [x] Bibliographic reference verification against Crossref, DataCite and PubMed,
+      with retraction, withdrawal and preprint information where the source records it
 - [ ] Minimal orchestrator executing the conceptual and literature pipelines
       (**deterministic literature flow done 2026-12-03**: collection and retrieval only;
       no synthesis, no conceptual pipeline, no general orchestrator)
@@ -68,19 +68,23 @@ items wait for the user and this work does not depend on them.
       (**done 2026-12-03** on NumPy/SciPy: linear, quadratic, exact GP up to 400 rows)
 - [ ] Train/test discipline and baseline comparison (**done 2026-12-03**); leakage
       checks for grouped or repeated measurements (**done 2026-12-04** for submitted
-      tables: grouped and time-ordered splits, replicate warning; stored datasets open)
+      tables and stored datasets: grouped and time-ordered splits, replicate warning)
 - [ ] Uncertainty quantification (**noise vs fitted-mean uncertainty done 2026-12-03**;
       structural/model-form uncertainty open)
 - [x] Extrapolation detection against the training domain (ranges + joint cloud)
 - [x] Prediction freezing before observation (stored frozen, tamper-checked, 2026-12-03)
-- [ ] **End-to-end scientific case**: mechanical properties of inert hydrogels from a
-      labelled synthetic dataset, fixed seed, reproducible report (spec section 14)
+- [x] **End-to-end scientific case**: elastic modulus of an inert hydrogel analogue
+      from a labelled synthetic dataset, fixed seeds and a reproducible report.
+      [Synthetic hydrogel report](docs/evaluation/SYNTHETIC_HYDROGEL.md)
 - [x] Reported metrics: MAE/RMSE/R², interval coverage, calibration gap (2026-12-03)
 
 ## Phase 4 — Advanced scientific computation
 
 - [ ] Bayesian models (PyMC), causal inference (DoWhy), symbolic regression (PySR),
       Monte Carlo, sensitivity analysis, uncertainty propagation
+- [x] 1D insulated heat diffusion with analytical verification, grid refinement,
+      energy conservation checks, API and web interface.
+      [Heat diffusion report](docs/evaluation/HEAT_DIFFUSION.md)
 - [ ] Simulation backends behind `SimulationBackend`; import and analysis of external CFD
       results (VTK/VTU/XDMF/HDF5/STL/STEP), mesh independence and conservation checks
 - [ ] Multimaterial/microfluidic advection–diffusion analysis and cross-section
@@ -98,6 +102,8 @@ items wait for the user and this work does not depend on them.
 - [x] Drift detection (**done 2026-12-03**, advisory; rank tests on scaled errors)
 - [x] Applying recalibrated intervals under approval (**done 2026-12-04**). No automatic
       change to any LLM's weights, by design
+- [x] Page datasets, model updates, version history and interval calibrations.
+      Show the retained-data guard and its effect before an owner decides.
 - [ ] Digital twin engine (geometry, materials, calibration state, update history)
 
 ## Phase 6 — Knowledge expansion

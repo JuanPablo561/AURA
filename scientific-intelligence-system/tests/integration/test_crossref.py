@@ -113,6 +113,13 @@ def test_outage_is_an_error_not_a_missing_record() -> None:
         _connector(_down()).fetch(JOURNAL_DOI)
 
 
+@pytest.mark.parametrize("body", [{}, {"message": {"DOI": RETRACTED_DOI}}])
+def test_unexpected_doi_lookup_is_an_error_not_a_missing_record(body: dict) -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=body))
+    with pytest.raises(ConnectorUnavailableError):
+        _connector(transport).fetch(JOURNAL_DOI)
+
+
 def test_search_returns_only_records_that_carry_a_doi() -> None:
     documents = _connector().search(SEARCH_QUERY, limit=3)
     assert len(documents) == 3

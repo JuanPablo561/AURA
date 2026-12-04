@@ -1,13 +1,13 @@
 """Check a cited DOI or PMID against the selected bibliographic index.
 
-Crossref handles DOIs and PubMed handles PMIDs. This checks existence, recorded
+Crossref and DataCite handle DOIs and PubMed handles PMIDs. This checks existence, recorded
 publication type and optionally the title. Claim–source correspondence is part of
 the Evidence Verification work of Phase 2.
 """
 
 from collections.abc import Callable
 from enum import StrEnum
-from typing import Literal, overload
+from typing import Literal, Protocol, overload
 
 from pydantic import Field
 
@@ -15,7 +15,13 @@ from sis.connectors.crossref import TITLE_MATCH_THRESHOLD, normalize_doi, title_
 from sis.connectors.http import ConnectorUnavailableError
 from sis.connectors.identifiers import InvalidIdentifierError, normalize_pmid
 from sis.contracts import PublicationType, ScientificDocument, SISModel
-from sis.interfaces import ScientificDataConnector
+
+
+class ReferenceLookup(Protocol):
+    @property
+    def source_name(self) -> str: ...
+
+    def fetch(self, identifier: str) -> ScientificDocument | None: ...
 
 
 class ReferenceStatus(StrEnum):
@@ -63,22 +69,24 @@ class PubMedReferenceCheck(_ReferenceDetails):
 
 @overload
 def verify_reference(
-    reference: ReferenceInput, connector: ScientificDataConnector
+    reference: ReferenceInput, connector: ReferenceLookup, *,
+    fallback: ReferenceLookup | None = None,
 ) -> ReferenceCheck: ...
 
 
 @overload
 def verify_reference(
-    reference: PubMedReferenceInput, connector: ScientificDataConnector
+    reference: PubMedReferenceInput, connector: ReferenceLookup
 ) -> PubMedReferenceCheck: ...
 
 
 def verify_reference(
-    reference: ReferenceInput | PubMedReferenceInput, connector: ScientificDataConnector
+    reference: ReferenceInput | PubMedReferenceInput, connector: ReferenceLookup, *,
+    fallback: ReferenceLookup | None = None,
 ) -> ReferenceCheck | PubMedReferenceCheck:
     if isinstance(reference, ReferenceInput):
         identifier, details = _check_reference(
-            reference.doi, reference.title, connector, normalize_doi, "DOI"
+            reference.doi, reference.title, connector, normalize_doi, "DOI", fallback=fallback
         )
         return ReferenceCheck(
             input_doi=reference.doi, normalized_doi=identifier, **details.model_dump()
@@ -94,9 +102,11 @@ def verify_reference(
 def _check_reference(
     raw_identifier: str,
     title: str | None,
-    connector: ScientificDataConnector,
+    connector: ReferenceLookup,
     normalize: Callable[[str], str],
     kind: Literal["DOI", "PMID"],
+    *,
+    fallback: ReferenceLookup | None = None,
 ) -> tuple[str | None, _ReferenceDetails]:
     source = connector.source_name
     try:
@@ -105,17 +115,22 @@ def _check_reference(
         return None, _ReferenceDetails(
             status=ReferenceStatus.INVALID_IDENTIFIER, source=source, detail=str(exc),
         )
-    try:
-        document = connector.fetch(identifier)
-    except ConnectorUnavailableError as exc:
-        return identifier, _ReferenceDetails(
-            status=ReferenceStatus.SOURCE_UNAVAILABLE, source=source,
-            detail=f"{exc}. Existence is unknown; retry later.",
-        )
-    if document is None:
+    lookups = (connector,) if fallback is None else (connector, fallback)
+    for lookup in lookups:
+        source = lookup.source_name
+        try:
+            document = lookup.fetch(identifier)
+        except ConnectorUnavailableError as exc:
+            return identifier, _ReferenceDetails(
+                status=ReferenceStatus.SOURCE_UNAVAILABLE, source=source,
+                detail=f"{exc}. Existence is unknown; retry later.",
+            )
+        if document is not None:
+            break
+    else:
         detail = (
-            f"No such DOI registered with {source}. It may be mistyped, fabricated, "
-            "or registered with another agency."
+            f"No DOI record found in {' or '.join(item.source_name for item in lookups)}. "
+            "Check the cited identifier and registration agency."
             if kind == "DOI"
             else "No such PMID is indexed in PubMed. Check the cited identifier."
         )
@@ -137,10 +152,11 @@ def _check_reference(
             )
     if document.publication_type is PublicationType.RETRACTED:
         status = ReferenceStatus.FOUND_RETRACTED  # the most important thing to tell the user
-        detail = (
-            "This work has a retraction/withdrawal notice registered in Crossref."
-            if kind == "DOI" else "PubMed indexes this work as a retracted publication."
-        )
+        detail = {
+            "crossref": "This work has a retraction/withdrawal notice registered in Crossref.",
+            "datacite": "DataCite metadata records a withdrawal date for this resource.",
+            "pubmed": "PubMed indexes this work as a retracted publication.",
+        }.get(source, f"{source} records a retraction or withdrawal for this work.")
     return identifier, _ReferenceDetails(
         status=status, source=source, document=document, title_similarity=similarity, detail=detail,
     )

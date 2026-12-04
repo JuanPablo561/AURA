@@ -1,11 +1,62 @@
 # Development state
 
+## Current increment · 2026-12-04
+
+GitHub `main` had an empty tree at `13bf92f`. The `kenIA.zip` snapshot became the
+baseline in the review branch, under `scientific-intelligence-system/`. Its tracked
+text files use LF line endings. The history before this branch remains available.
+
+| Area | Current scope |
+|---|---|
+| API, schema and persistence | FastAPI with API-key access and project isolation. In-memory mode and PostgreSQL 17 through migration `0009`. The 22 primary JSON schemas regenerate unchanged. |
+| Literature and evidence | Crossref, PubMed and Europe PMC collection, open-access ingestion and sparse retrieval. New DataCite fallback verifies DOI metadata. Claim–evidence matching, dense retrieval and RAG remain open. |
+| Experiments and learning | Frozen predictions, observations, model-version proposals and approvals and interval monitoring. Dataset metadata, updates and histories page in both repositories. The owner sees retained-data errors and the approval restriction. Aggregate assessment and monitoring still read the relevant observations. |
+| Predictive evaluation | Grouped or time-ordered splits, uncertainty and extrapolation. The new inert-hydrogel example verifies a complete run with synthetic data. Real measurements and grouped time-aware calibration remain open. |
+| Simulation | A typed API and web form for 1D insulated heat diffusion, checked against an analytical solution, grid refinement and energy conservation. Experimental validation and external solvers remain open. |
+| Assistant and governance | LLM provider, executable scientific agents, hypothesis generation and digital twins remain open. API keys, rule-based safety checks and a local audit chain provide development-grade controls. Production identity, rate limiting, isolation for tools and independent safety evaluation remain open. |
+
+The initial Linux run used Python 3.12, Node 24 and an isolated PostgreSQL 17 test
+database. It found one Gaussian-process gradient test failure among 451 backend
+checks. The forward-difference estimate was sensitive to cancellation. A central
+difference now checks the unchanged analytical gradient to a stricter tolerance.
+The supplied snapshot passed 43 frontend tests, TypeScript, the production build
+and 8 Chromium tests before the new increments.
+
+The updated backend passed **486 offline tests** against memory and PostgreSQL and
+**5 live connector tests** against Crossref, DataCite, PubMed and Europe PMC. Ruff
+and strict mypy passed. The Starlette test client emits an `httpx` deprecation
+warning. The warning comes from the existing test integration.
+
+The updated frontend passed **49 Vitest checks** and **10 Chromium scenarios**
+against the live local API, plus TypeScript and the production build. Chromium
+covered paging datasets and looking up a prediction's dataset outside the current
+page, as well as the heat diffusion request and input validation.
+
+## Resume development
+
+1. Read [TASKS.md](../TASKS.md) and [ROADMAP.md](../ROADMAP.md) for pending work.
+2. Use [README.md](../README.md) to set up Python and Node. Configure
+   `SIS_TEST_DATABASE_URL` with a dedicated `*_test` database to run both stores.
+   The test fixtures migrate and truncate that database.
+3. Review the [synthetic case](evaluation/SYNTHETIC_HYDROGEL.md) and the
+   [thermal solver verification](evaluation/HEAT_DIFFUSION.md) before extending
+   either model. Keep computational checks distinct from experimental validation.
+4. The next independent scientific tasks are grouped time-order evaluation (**3.4c**)
+   or a larger labelled retrieval set (**1.6c / 1.10**). Grounded synthesis still
+   requires a configured, authorised LLM provider. Dense retrieval needs a suitable
+   embedding model and vector storage.
+
+## Historical snapshots
+
+The following sections preserve the results and machine configuration shipped in the
+ZIP. Their outstanding items describe that earlier snapshot.
+
 **Date:** 2026-12-03 · **Phase 0**, **1.1 (persistence)**, **1.3–1.5 (connectors, project libraries, open-access ingestion)** **1.6a (sparse retrieval)**, **1.8a (deterministic literature flow)** and **1.9a (web interface)** and **1.8b/1.9b (choosing works, background collection, project deletion)** complete ·
 **Phase 3 first increment (predictive engine)** and **3.2/3.3 (stored datasets, frozen
 predictions, observations, assessment)** complete.
 **Current increment:** experiment registry over the API (migration 0007).
 
-## Resume here (read this first in a new session)
+## Original restart notes
 
 1. The work tree has **no Git history** (Git is not installed). Recovery point: the
    original archive the project was delivered in; everything since is listed in
@@ -29,7 +80,7 @@ predictions, observations, assessment)** complete.
    `python -m alembic upgrade head` before starting the API against it. Only
    `sis_test` was migrated (by the test suite).
 
-## Current checks (2026-12-04, Windows 11, Python 3.15.0, Node 26.14, PostgreSQL 17.6)
+## Snapshot checks (2026-12-04, Windows 11, Python 3.15.0, Node 26.14, PostgreSQL 17.6)
 
 | Check | Result |
 |---|---|
@@ -129,7 +180,7 @@ live restart test      -> project created through API process #1 (storage=postgr
   moving the virtual environment to a short path. Types are now machine-verified.
 - **No persistence.** Projects now persist in PostgreSQL.
 
-## Open blockers and limitations
+## Blockers and limitations recorded in the snapshot
 
 1. **Git is not installed**: no version control or history yet.
 2. **PostgreSQL does not auto-start** after a reboot or logoff. Start it with the command
@@ -226,7 +277,7 @@ portable per-user install on port 5433 rather than a system service; documents/e
 tables deferred until a connector fills them; the application refuses to start on an
 unmigrated database instead of migrating itself (ADR-0006).
 
-## Recommended next increment
+## Next increment proposed in the snapshot
 
 Not blocked: **3.5** end-to-end hydrogel case on a labelled synthetic dataset (it
 exercises everything built so far in one documented run), then 3.4c or 5.4.

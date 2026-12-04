@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from scipy import optimize, stats
+from scipy import stats
 
 from sis.contracts import ExtrapolationRisk
 from sis.engines.predictive.engine import (
@@ -134,10 +134,14 @@ def test_gp_gradient_matches_finite_differences() -> None:
     sq = GaussianProcessRegression._sq_diffs(z, z)
     nlml = GaussianProcessRegression.negative_log_marginal_likelihood
     for theta in (np.array([0.0, 0.0, 0.0, -1.0]), np.array([0.7, -0.4, 0.3, -2.0])):
-        error = optimize.check_grad(
-            lambda th: nlml(th, sq, t)[0], lambda th: nlml(th, sq, t)[1], theta
-        )
-        assert error < 1e-4
+        # A central difference with a larger step avoids subtracting almost
+        # identical Cholesky objective values at machine-precision spacing.
+        step = 1e-5
+        numerical_gradient = [
+            (nlml(theta + delta, sq, t)[0] - nlml(theta - delta, sq, t)[0]) / (2 * step)
+            for delta in step * np.eye(theta.size)
+        ]
+        np.testing.assert_allclose(nlml(theta, sq, t)[1], numerical_gradient, rtol=0, atol=1e-6)
 
 
 def test_gp_recovers_a_smooth_nonlinear_function_and_its_noise_level() -> None:

@@ -18,10 +18,10 @@ See [docs/DEVELOPMENT_STATE.md](docs/DEVELOPMENT_STATE.md) for verification and
 | 22 typed, versioned contracts (schema v1.0) + JSON Schema export | implemented |
 | REST API v1 with OpenAPI, API-key auth, project isolation | implemented |
 | Literature connectors: Crossref (DOI), PubMed (PMID), Europe PMC (PMID/PMCID/DOI) — lookup, search, preprint/retraction detection | implemented |
-| Reference verification by DOI (Crossref) or PMID (PubMed), with retraction and optional title match | implemented for those sources |
+| Reference verification by DOI (Crossref, then DataCite) or PMID (PubMed), with recorded retraction or withdrawal and optional title match | implemented for those sources |
 | Open-access full-text ingestion (Europe PMC, Creative Commons only) into located paragraph fragments | implemented |
 | Lexical search over a project's ingested full text (measured on a smoke set only) | partial |
-| Web workspace for projects, library, search, literature collection, rheology and prediction | implemented for these workflows |
+| Web workspace for projects, literature, rheology, prediction, experiment history and heat diffusion | implemented for these workflows |
 | Literature flow: search three sources, choose works, ingest eligible open-access text and return located search matches | implemented |
 | Background literature tasks: progress, cancellation and persisted status with PostgreSQL | implemented |
 | Project creation, renaming and deletion, with PostgreSQL persistence and project isolation | implemented |
@@ -37,7 +37,8 @@ See [docs/DEVELOPMENT_STATE.md](docs/DEVELOPMENT_STATE.md) for verification and
 | Experiment registry: stored datasets, predictions frozen before observation, observed results, predicted-vs-observed assessment | partial |
 | Monitoring of the active model version: suspected drift over time, interval factor the owner can apply to new predictions | partial — error rates measured on synthetic series only |
 | Controlled model update: candidate data version from new observations, comparison with the current one, owner approval with a reason, numbered versions, rollback | partial — nothing is learned automatically; verdict checked on synthetic data only |
-| Cognitive / simulation engines | interfaces or contracts only |
+| 1D heat diffusion in an insulated slab, with temperature profiles and energy conservation | verified against an analytical solution, experimental validation pending |
+| Cognitive engine and general solver integration | interfaces or contracts only |
 
 ## Requirements
 
@@ -97,9 +98,10 @@ proxy. Set `SIS_API_URL` in the frontend process environment if your API uses a
 different address. With a production build, set it before running `npm run build`.
 
 Use **Projects** to open the library, find and choose works, cancel a background
-collection or search imported text. **Rheology** uses the existing fitting engine
-and includes a labeled synthetic example. **What works** shows the server's capability
-list. The API-key access is intended for local development.
+collection or search imported text. **Rheology** includes a labelled synthetic fitting
+example. **Simulation** compares the initial temperature profile with any computed time
+in the insulated-slab example. **What works** shows the server's capability list.
+The API-key access is intended for local development.
 
 An interrupted PostgreSQL task retains its last recorded progress and any library
 records already saved. SIS reports the interruption when the task is next checked.
@@ -138,8 +140,10 @@ API is started with `python`, so the project's virtual environment must be first
 
 Send up to 25 citations to `POST /api/v1/references/verify`, with one `doi` or
 `pmid` per citation and an optional `title`. Each result identifies the source and
-distinguishes an absent record from a temporary source failure. Crossref handles
-DOIs and PubMed handles PMIDs. This endpoint checks bibliographic records.
+distinguishes an absent record from a temporary source failure. For a DOI, a Crossref
+miss triggers DataCite verification. For a PMID, the endpoint checks PubMed.
+The bibliographic match covers the identifier and optional title. A retraction or
+withdrawal can only be reported when the source records it.
 
 ## Example: fit constitutive models to a flow curve
 
@@ -168,6 +172,18 @@ comes back with a prediction interval, separate noise and mean uncertainty and a
 saying whether it lies inside the data. Fewer than ten rows, or a variable that never
 changes, is refused. The example table is synthetic and labelled as such. What has and
 has not been verified: [docs/evaluation/PREDICTIVE_VALIDATION.md](docs/evaluation/PREDICTIVE_VALIDATION.md).
+
+Run `python scripts/run_synthetic_hydrogel.py` for a labelled synthetic case with a
+grouped split, frozen predictions and later simulated observations.
+[Synthetic hydrogel report](docs/evaluation/SYNTHETIC_HYDROGEL.md)
+
+## Heat diffusion simulation
+
+Open **Simulation** in the workspace or call `POST /api/v1/simulations/heat-diffusion`.
+Supply the slab length, thermal diffusivity, duration and one initial temperature
+per evenly spaced cell. The response includes snapshots in kelvin, their times,
+cell positions, the relative energy error and the numerical method.
+[Example request and analytical verification](docs/evaluation/HEAT_DIFFUSION.md)
 
 ## Scientific honesty rules this codebase enforces
 

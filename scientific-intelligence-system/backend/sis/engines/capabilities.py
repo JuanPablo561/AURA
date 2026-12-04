@@ -22,7 +22,7 @@ CAPABILITIES: tuple[Capability, ...] = (
     Capability(component="rest_api_v1", status=S.IMPLEMENTED, phase=0,
                notes="FastAPI + OpenAPI: projects, agents, capabilities, safety, intent, "
                      "rheology, regression with uncertainty, literature collection, task progress "
-                     "and cancellation, audit."),
+                     "and cancellation, heat diffusion simulation, audit."),
     Capability(component="audit_log", status=S.IMPLEMENTED, phase=0,
                notes="Append-only hash-chained JSONL with verification endpoint. Single "
                      "local file: no rotation, no external anchoring."),
@@ -74,9 +74,10 @@ CAPABILITIES: tuple[Capability, ...] = (
                      "relevance ranking, unranked by quality; \"peer reviewed\" is a "
                      "convention based on record type, not a verification."),
     Capability(component="reference_verification", status=S.PARTIAL, phase=1,
-               notes="DOI verification via Crossref and PMID verification via PubMed. "
-                     "Verifies existence, recorded retraction and optional title match. "
-                     "Claim support and DOI registries outside Crossref are pending."),
+               notes="DOIs are checked in Crossref, then DataCite after a Crossref miss. "
+                     "PMIDs are checked in PubMed. Reports existence, recorded "
+                     "retraction or withdrawal, and optional title match. "
+                     "Claim support is pending."),
     Capability(component="web_frontend", status=S.PARTIAL, phase=1,
                notes="Next.js interface for what the API really does: projects, library "
                      "(add by identifier, ingest, read stored text, remove), lexical search "
@@ -84,15 +85,13 @@ CAPABILITIES: tuple[Capability, ...] = (
                      "background and cancel), steady-shear model fitting, regression with "
                      "uncertainty (predictions marked as such), per-project datasets with "
                      "stored predictions, recorded measurements and controlled model "
-                     "updates (evaluate, approve or reject, switch version), and this "
-                     "capability "
-                     "list. "
+                     "updates (evaluate, approve or reject, switch version), and 1D heat "
+                     "diffusion with temperature profiles and energy conservation. "
                      "Retrieved text "
                      "is shown apart from system statements, with its location and "
                      "licence. Assistant and evidence/hypothesis views are still planned. "
                      "Development-grade access: the user types an API key kept in the "
-                     "browser tab. Component tests and Chromium browser tests are included "
-                     "(no Chromium test for the Prediction or dataset screens yet)."),
+                     "browser tab. Component tests and Chromium browser tests are included."),
     Capability(component="reasoning_engine", status=S.PLANNED, phase=2, notes="Contracts only."),
     Capability(component="hypothesis_engine", status=S.PLANNED, phase=2, notes="Contracts only."),
     Capability(component="epistemic_engine", status=S.PLANNED, phase=2, notes="Contracts only."),
@@ -121,8 +120,11 @@ CAPABILITIES: tuple[Capability, ...] = (
                      "table. No categorical inputs, time-series, "
                      "Bayesian, symbolic, neural or physics-informed models."),
     Capability(component="causal_engine", status=S.PLANNED, phase=4, notes="Not started."),
-    Capability(component="simulation_engine", status=S.INTERFACE_ONLY, phase=4,
-               notes="SimulationBackend interface defined; no backend."),
+    Capability(component="simulation_engine", status=S.PARTIAL, phase=4,
+               notes="1D heat diffusion in a homogeneous insulated slab, with unit conversion, "
+                     "temperature snapshots and a thermal energy check. Verified against "
+                     "an analytical solution and grid refinement. Experimental validation "
+                     "and external solver integration are pending."),
     Capability(component="cfd_integration", status=S.PLANNED, phase=4, notes="Not started."),
     Capability(component="computer_vision_engine", status=S.PLANNED, phase=4,
                notes="Not started."),
@@ -153,8 +155,9 @@ CAPABILITIES: tuple[Capability, ...] = (
                      "was checked on synthetic data only and has little power with few "
                      "observations. The web tab covers datasets, predictions, "
                      "measurements and model updates, with Chromium tests of each. "
-                     "Stored predictions and the observations of one prediction are "
-                     "returned in pages; datasets, model updates and histories are not."),
+                     "Datasets, predictions, observations, model updates, version history "
+                     "and interval calibration history support pagination. Assessment "
+                     "and monitoring still aggregate the relevant observations."),
     Capability(component="digital_twin_engine", status=S.PLANNED, phase=5, notes="Not started."),
     Capability(component="bioinformatics_engine", status=S.PLANNED, phase=6,
                notes="Not started."),

@@ -46,6 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
     { href: "/", label: "Projects", current: pathname === "/" || pathname.startsWith("/projects") },
     { href: "/rheology", label: "Rheology", current: pathname === "/rheology" },
     { href: "/prediction", label: "Prediction", current: pathname === "/prediction" },
+    { href: "/simulation", label: "Simulation", current: pathname === "/simulation" },
     { href: "/system", label: "What works", current: pathname === "/system" },
   ];
 

@@ -18,6 +18,7 @@ from sis.contracts import (
     ModelActivation,
     ModelEvaluation,
     ModelUpdate,
+    ModelUpdateStatus,
     Prediction,
     PredictiveModel,
     ProjectLibraryEntry,
@@ -220,7 +221,15 @@ class ExperimentRepository(ABC):
         project does not exist."""
 
     @abstractmethod
-    def list_datasets(self, project_id: str) -> list[ExperimentalDataset]: ...
+    def list_datasets(
+        self, project_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+    ) -> list[ExperimentalDataset]: ...
+
+    @abstractmethod
+    def get_dataset_metadata(
+        self, project_id: str, dataset_id: str,
+    ) -> ExperimentalDataset | None: ...
 
     @abstractmethod
     def get_dataset(
@@ -269,7 +278,20 @@ class ExperimentRepository(ABC):
     def get_model_update(self, project_id: str, update_id: str) -> ModelUpdate | None: ...
 
     @abstractmethod
-    def list_model_updates(self, project_id: str, dataset_id: str) -> list[ModelUpdate]: ...
+    def list_model_updates(
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0,
+        update_status: ModelUpdateStatus | None = None,
+    ) -> list[ModelUpdate]: ...
+
+    @abstractmethod
+    def next_model_version(self, project_id: str, dataset_id: str) -> int:
+        """One higher than the highest approved data version, or 2 for a fresh dataset."""
+
+    @abstractmethod
+    def get_model_update_by_version(
+        self, project_id: str, dataset_id: str, version: int,
+    ) -> ModelUpdate | None: ...
 
     @abstractmethod
     def decide_model_update(
@@ -283,8 +305,11 @@ class ExperimentRepository(ABC):
     def add_activation(self, activation: ModelActivation) -> None: ...
 
     @abstractmethod
-    def list_activations(self, project_id: str, dataset_id: str) -> list[ModelActivation]:
-        """Oldest first; the last one is the active version (none: version 1)."""
+    def list_activations(
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+    ) -> list[ModelActivation]:
+        """Oldest first by default. The latest entry is the active version."""
 
     @abstractmethod
     def add_interval_calibration(self, calibration: IntervalCalibration) -> None:
@@ -292,9 +317,11 @@ class ExperimentRepository(ABC):
 
     @abstractmethod
     def list_interval_calibrations(
-        self, project_id: str, dataset_id: str
+        self, project_id: str, dataset_id: str, *,
+        limit: int | None = None, offset: int = 0, newest_first: bool = False,
+        version: int | None = None,
     ) -> list[IntervalCalibration]:
-        """Oldest first."""
+        """Oldest first by default, across all data versions unless filtered."""
 
     @abstractmethod
     def forget_project(self, project_id: str) -> None:

@@ -15,9 +15,10 @@ What a Crossref record does and does not establish:
 import re
 from difflib import SequenceMatcher
 from typing import Any
+from urllib.parse import quote
 
 from sis import __version__
-from sis.connectors.http import HttpClient
+from sis.connectors.http import ConnectorUnavailableError, HttpClient
 from sis.connectors.identifiers import InvalidIdentifierError
 from sis.contracts import Provenance, PublicationType, ScientificDocument
 from sis.contracts.base import utcnow
@@ -144,13 +145,16 @@ class CrossrefConnector(ScientificDataConnector):
         for malformed input and ConnectorUnavailableError when Crossref cannot be reached.
         A record is never synthesised."""
         doi = normalize_doi(identifier)
-        body = self._http.get_json(f"/works/{doi}")
+        body = self._http.get_json(f"/works/{quote(doi, safe='')}")
         if body is None:
             return None
         message = body.get("message")
         if not isinstance(message, dict):
-            return None
-        return to_document(message, method=f"GET /works/{doi}")
+            raise ConnectorUnavailableError("Crossref returned unexpected metadata")
+        document = to_document(message, method=f"GET /works/{doi}")
+        if document is None or document.doi != doi:
+            raise ConnectorUnavailableError("Crossref returned an unexpected DOI")
+        return document
 
     def search(self, query: str, *, limit: int) -> list[ScientificDocument]:
         limit = max(1, min(limit, 50))

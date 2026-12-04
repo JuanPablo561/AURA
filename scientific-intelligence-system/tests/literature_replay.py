@@ -1,4 +1,4 @@
-"""Replay transport for every literature source: Crossref, Europe PMC and PubMed.
+"""Replay transport for Crossref, DataCite, Europe PMC and PubMed.
 
 Europe PMC and PubMed answers were recorded by scripts/record_literature_fixtures.py,
 each with the exact request (path + query parameters) the connector issued. These are
@@ -26,6 +26,7 @@ OPEN_ACCESS_PMCID = "PMC13802926"
 OPEN_ACCESS_DOI = "10.3390/jfb17110543"
 OPEN_ACCESS_PMID = "43082990"
 SEARCH_QUERY = "3D bioprinting of tissues and organs"
+DATACITE_DOI = "10.1594/pangaea.902516"
 
 
 FULL_TEXT = json.loads((FIXTURES / "europepmc" / "fulltext.json").read_text(encoding="utf-8"))
@@ -44,6 +45,7 @@ def _recordings(folder: str) -> list[dict[str, Any]]:
 def replay_transport() -> httpx.MockTransport:
     crossref = crossref_transport()
     recorded = {
+        "api.datacite.org": _recordings("datacite"),
         "www.ebi.ac.uk": _recordings("europepmc"),
         "eutils.ncbi.nlm.nih.gov": _recordings("pubmed"),
     }
@@ -51,6 +53,9 @@ def replay_transport() -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         host = request.url.host
         if host == "api.crossref.org":
+            if request.url.path == f"/works/{DATACITE_DOI}":
+                # This recorded DataCite DOI was checked against Crossref and returned 404.
+                return httpx.Response(404)
             return crossref.handle_request(request)
         if host == "www.ebi.ac.uk" and request.url.path == FULL_TEXT["path"]:
             # As the real service does: XML only, 406 for clients that ask for JSON.

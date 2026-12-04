@@ -142,8 +142,9 @@ and this is not (ADR-0007).
 - [x] **5.3** Chromium tests for the dataset, model-update and monitoring screens;
       pagination of predictions and observations (2026-12-04; `frontend/e2e/experiments.e2e.ts`,
       `limit`/`offset` on the prediction routes, pager in the web tab)
-- [ ] **5.4** Paginate datasets, model updates and the version / calibration histories;
-      let the owner see why the retained-data guard refused and decide with that in view
+- [x] **5.4** Paginate datasets, model updates and version / calibration histories in
+      both stores and in the workspace. Show owners the retained-data comparison and
+      whether the guard allows approval. The guard still governs approvals.
 - [x] **3.4** Grouped / time-ordered splits; leakage checks for repeated measurements
       (2026-12-04; engine, `POST /predictive/regression` and the Prediction screen;
       `docs/evaluation/SPLIT_VALIDATION.md`)
@@ -153,7 +154,8 @@ and this is not (ADR-0007).
 - [ ] **3.4c** Groups within a time order; a between-group variance term so intervals
       are honest for a new group; real observation times and groups for approved
       observation rows
-- [ ] **3.5** End-to-end hydrogel case on a labelled synthetic dataset (spec section 14)
+- [x] **3.5** End-to-end inert hydrogel case on a labelled synthetic dataset.
+      [Reproduction and results](docs/evaluation/SYNTHETIC_HYDROGEL.md)
 - [ ] **3.6** Use fitted rheology parameters and nozzle physics as inputs to a hybrid
       physical-statistical model (printability window)
 
@@ -165,7 +167,8 @@ and this is not (ADR-0007).
       an embedding provider: user decision
 - [ ] **1.6c** Relevance threshold / abstention on weak matches, chosen on a larger
       labelled set (at least a few dozen queries over several articles, expert-reviewed)
-- [ ] **1.7** Reference verification: add DataCite DOIs.
+- [x] **1.7** Reference verification: check DataCite DOIs after a Crossref miss. Report
+      recorded withdrawals, unknown DOIs and service outages as distinct results.
 - [ ] **1.8c** Resumable task execution and general orchestrator for the conceptual
       pipeline (needs 1.2).
 - [ ] **1.9c** Frontend: after 1.2, assistant and evidence panel
@@ -174,6 +177,10 @@ and this is not (ADR-0007).
       (a 6-query smoke set exists; a real evaluation set does not)
 
 ## Backlog (later phases, see ROADMAP.md)
+
+- [x] **Phase 4 first increment** Insulated-slab heat diffusion with a real API and web
+      form, energy checks, and analytical and grid-refinement verification.
+      [Simulation report](docs/evaluation/HEAT_DIFFUSION.md)
 
 Reasoning and hypothesis engines · executable agents · epistemic and validation engines ·
 model registry · Bayesian, causal and symbolic methods · simulation
@@ -199,13 +206,9 @@ knowledge graph and further connectors · biofabrication benchmark · production
 - Retrieval: lexical only, no relevance threshold, in-memory and PostgreSQL rank
   differently, evaluated only on a 6-query smoke set
 - Crossref search is unfiltered relevance ranking; no quality or domain filtering
-- CI workflow written but never executed
-- No Git history yet (Git not installed)
 - Safety-policy error rates unmeasured; router accuracy unmeasured
-- Stored predictions/observations are not paginated; their web tab has component tests
-  but no Chromium test
+- Assessment and monitoring still aggregate historical predictions and observations
 - Predictive engine: intervals 1–2 points under nominal
   coverage in simulation; rows assumed independent; no experimental validation
-- Playwright suite has no test for the Prediction screen yet
 - `review` decisions are refused because there is no human-approval queue
 - Audit log is a single local file: no rotation, no external anchoring

@@ -106,6 +106,32 @@ def test_malformed_datasets_are_rejected(client: TestClient) -> None:
     assert client.post(url, headers=BOB, json=duplicate).status_code == 422
 
 
+def test_datasets_can_be_paged_and_read_without_columns(client: TestClient) -> None:
+    project = _project(client)
+    entries = [_dataset(client, project, **_table(n)) for n in (20, 30, 40)]
+    url = f"/api/v1/projects/{project}/datasets"
+    assert client.get(url, headers=BOB).json() == entries
+    assert client.get(url, headers=BOB, params={"limit": 1, "offset": 1}).json() == entries[1:2]
+    assert client.get(url, headers=BOB, params={"limit": 1, "offset": 3}).json() == []
+    assert client.get(
+        url, headers=BOB, params={"newest_first": "true", "limit": 2},
+    ).json() == entries[1:][::-1]
+    assert client.get(url, headers=CAROL, params={"limit": 1}).status_code == 404
+    for params in ({"limit": 0}, {"limit": 201}, {"offset": -1}, {"offset": 2**63}):
+        assert client.get(url, headers=BOB, params=params).status_code == 422
+
+    detail_url = f"{url}/{entries[0]['id']}"
+    params = {"include_columns": "false"}
+    assert client.get(detail_url, headers=BOB, params=params).json() == {
+        "dataset": entries[0], "columns": {},
+    }
+    assert client.get(detail_url, headers=CAROL, params=params).status_code == 404
+    other = _project(client)
+    assert client.get(
+        f"/api/v1/projects/{other}/datasets/{entries[0]['id']}", headers=BOB, params=params,
+    ).status_code == 404
+
+
 def test_prediction_from_a_stored_dataset_is_frozen_and_traceable(client: TestClient) -> None:
     project = _project(client)
     dataset = _dataset(client, project)

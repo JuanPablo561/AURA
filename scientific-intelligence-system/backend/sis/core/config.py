@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     # Used only by the test suite; its database name must end in "_test".
     test_database_url: str = ""
     crossref_base_url: str = "https://api.crossref.org"
+    datacite_base_url: str = "https://api.datacite.org"
     europepmc_base_url: str = "https://www.ebi.ac.uk/europepmc/webservices/rest"
     pubmed_base_url: str = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
     # NCBI allows 3 requests/second without an API key; stay below it.

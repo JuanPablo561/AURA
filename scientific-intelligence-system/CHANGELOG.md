@@ -3,6 +3,23 @@
 All notable changes to this project. Format based on Keep a Changelog; versions follow
 semantic versioning once a public API is declared stable.
 
+## [Unreleased] — Scientific workspace increment (2026-12-04)
+
+- Added DataCite DOI verification after a Crossref miss. A verified record includes
+  source provenance and optional title match. Explicit DataCite withdrawal dates map
+  to the existing withdrawal/retraction status. Provider outages remain retryable.
+- Paged dataset metadata, proposals, data version histories and interval calibration
+  histories in the API and workspace. Model status includes ownership, the pending
+  candidate and the next version independently of the page. The retained-data guard
+  shows its error comparison and controls whether approval is available.
+- Added the reproducible inert-hydrogel example, from a labelled synthetic dataset to
+  grouped evaluation, frozen predictions and assessment on simulated observations.
+- Added 1D insulated heat diffusion through the API and workspace. Its verification
+  covers analytical convergence, conservation, unit conversion and invalid inputs.
+- Restored CI for Python with PostgreSQL and the web workspace with Chromium.
+- Stabilised the Gaussian-process gradient check with a central difference and a
+  stricter absolute error tolerance.
+
 ## [Unreleased] — Stored datasets, frozen predictions, observations, controlled model update (2026-12-03)
 
 ### Added
