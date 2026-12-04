@@ -1,0 +1,14 @@
+{
+  "recorded_url": "https://api.datacite.org/dois/10.5555/sis-fixture-this-doi-is-not-registered",
+  "path": "/dois/10.5555/sis-fixture-this-doi-is-not-registered",
+  "params": {},
+  "status": 404,
+  "body": {
+    "errors": [
+      {
+        "status": "404",
+        "title": "The resource you are looking for doesn't exist."
+      }
+    ]
+  }
+}

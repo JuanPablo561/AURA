@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "created_by": {
+          "description": "User id or component id that produced it.",
+          "title": "Created By",
+          "type": "string"
+        },
+        "is_synthetic": {
+          "default": false,
+          "description": "True for synthetic data. Must never be shown as real results.",
+          "title": "Is Synthetic",
+          "type": "boolean"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "source": {
+          "description": "Where this item came from (connector, user upload, engine).",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "created_by"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "RowRelation": {
+      "description": "How the rows of a table relate; it decides how a model fitted to it is tested.",
+      "enum": [
+        "independent",
+        "grouped",
+        "time_ordered"
+      ],
+      "title": "RowRelation",
+      "type": "string"
+    },
+    "VariableRole": {
+      "enum": [
+        "input",
+        "output",
+        "metadata"
+      ],
+      "title": "VariableRole",
+      "type": "string"
+    },
+    "VariableSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/VariableRole"
+        },
+        "unit": {
+          "description": "Unit string; use 'dimensionless' when applicable.",
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "unit",
+        "role"
+      ],
+      "title": "VariableSpec",
+      "type": "object"
+    }
+  },
+  "$id": "https://sis.local/schemas/1.0/ExperimentalDataset.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "content_sha256": {
+      "description": "Hash of names, units and values; for rows that are not independent it also covers the relation, the split variable and the group labels.",
+      "title": "Content Sha256",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "group_labels": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Group Labels"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "is_synthetic": {
+      "description": "Mandatory: synthetic data must be labelled as such.",
+      "title": "Is Synthetic",
+      "type": "boolean"
+    },
+    "license": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "License"
+    },
+    "n_rows": {
+      "minimum": 0,
+      "title": "N Rows",
+      "type": "integer"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "row_relation": {
+      "$ref": "#/$defs/RowRelation",
+      "default": "independent"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "split_variable": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Metadata variable holding, per row, the group code (an index into group_labels) or the time value. Never a model input.",
+      "title": "Split Variable"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "variables": {
+      "items": {
+        "$ref": "#/$defs/VariableSpec"
+      },
+      "minItems": 1,
+      "title": "Variables",
+      "type": "array"
+    },
+    "version": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "provenance",
+    "project_id",
+    "name",
+    "variables",
+    "n_rows",
+    "is_synthetic",
+    "content_sha256"
+  ],
+  "title": "ExperimentalDataset",
+  "type": "object"
+}

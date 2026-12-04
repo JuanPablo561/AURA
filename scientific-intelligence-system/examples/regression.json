@@ -1,0 +1,82 @@
+{
+  "notes": "SYNTHETIC example: hypothetical inert hydrogel, stiffness = 2 + 1.5*concentration + 0.05*time + noise. Not real measurements.",
+  "is_synthetic": true,
+  "inputs": [
+    {
+      "name": "concentration",
+      "unit": "percent",
+      "values": [
+        5,
+        5.5,
+        6,
+        6.5,
+        7,
+        7.5,
+        8,
+        8.5,
+        9,
+        9.5,
+        10,
+        10.5,
+        11,
+        11.5,
+        12,
+        12.5
+      ]
+    },
+    {
+      "name": "crosslinking_time",
+      "unit": "s",
+      "values": [
+        30,
+        90,
+        60,
+        120,
+        45,
+        100,
+        30,
+        75,
+        110,
+        50,
+        90,
+        35,
+        120,
+        65,
+        40,
+        105
+      ]
+    }
+  ],
+  "output": {
+    "name": "stiffness",
+    "unit": "kPa",
+    "values": [
+      11.3,
+      14.35,
+      14.1,
+      18.25,
+      14.55,
+      18.45,
+      15.0,
+      18.9,
+      20.7,
+      18.85,
+      21.4,
+      20.1,
+      24.1,
+      22.7,
+      21.8,
+      26.3
+    ]
+  },
+  "query_points": [
+    {
+      "concentration": 9,
+      "crosslinking_time": 60
+    },
+    {
+      "concentration": 20,
+      "crosslinking_time": 60
+    }
+  ]
+}

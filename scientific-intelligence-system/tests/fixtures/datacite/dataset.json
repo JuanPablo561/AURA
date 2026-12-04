@@ -1,0 +1,100 @@
+{
+  "recorded_url": "https://api.datacite.org/dois/10.1594/pangaea.902516",
+  "path": "/dois/10.1594/pangaea.902516",
+  "params": {},
+  "status": 200,
+  "body": {
+    "data": {
+      "id": "10.1594/pangaea.902516",
+      "type": "dois",
+      "attributes": {
+        "doi": "10.1594/pangaea.902516",
+        "titles": [
+          {
+            "title": "Isotopes analysis of Neogloboquadrina dutertrei from ODP Site 202-1238"
+          }
+        ],
+        "types": {
+          "ris": "DATA",
+          "bibtex": "misc",
+          "citeproc": "dataset",
+          "schemaOrg": "Dataset",
+          "resourceType": "Dataset",
+          "resourceTypeGeneral": "Dataset"
+        },
+        "dates": [
+          {
+            "date": "2002-05-05T20:00:00",
+            "dateType": "Collected"
+          },
+          {
+            "date": "2023",
+            "dateType": "Issued"
+          }
+        ],
+        "publicationYear": 2023,
+        "creators": [
+          {
+            "name": "Povea, Patricia",
+            "givenName": "Patricia",
+            "familyName": "Povea"
+          },
+          {
+            "name": "Cacho, Isabel",
+            "givenName": "Isabel",
+            "familyName": "Cacho"
+          },
+          {
+            "name": "Moreno, Ana",
+            "givenName": "Ana",
+            "familyName": "Moreno"
+          },
+          {
+            "name": "Pena, Leopoldo D",
+            "givenName": "Leopoldo D",
+            "familyName": "Pena"
+          },
+          {
+            "name": "Menéndez, M",
+            "givenName": "M",
+            "familyName": "Menéndez"
+          },
+          {
+            "name": "Calvo, Eva",
+            "givenName": "Eva",
+            "familyName": "Calvo"
+          },
+          {
+            "name": "Canals, Miquel",
+            "givenName": "Miquel",
+            "familyName": "Canals"
+          },
+          {
+            "name": "Robinson, Rebecca S",
+            "givenName": "Rebecca S",
+            "familyName": "Robinson"
+          },
+          {
+            "name": "Mendez, Fernando J",
+            "givenName": "Fernando J",
+            "familyName": "Mendez"
+          },
+          {
+            "name": "Flores, José-Abel",
+            "givenName": "José-Abel",
+            "familyName": "Flores"
+          }
+        ],
+        "rightsList": [
+          {
+            "rights": "Creative Commons Attribution 4.0 International",
+            "rightsUri": "https://creativecommons.org/licenses/by/4.0/legalcode",
+            "schemeUri": "https://spdx.org/licenses/",
+            "rightsIdentifier": "cc-by-4.0",
+            "rightsIdentifierScheme": "SPDX"
+          }
+        ]
+      }
+    }
+  }
+}
