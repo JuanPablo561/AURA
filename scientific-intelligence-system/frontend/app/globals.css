@@ -1,0 +1,515 @@
+/* Design system.
+   Two voices, kept apart by typeface: what the SYSTEM says is set in IBM Plex Sans; text
+   RETRIEVED from an article is set in IBM Plex Serif on white paper, with its provenance
+   in a margin beside it. Nothing retrieved is ever shown in the system's voice. */
+
+:root {
+  --bench: #eef2f3; /* page */
+  --paper: #ffffff; /* retrieved text */
+  --ink: #14232b;
+  --muted: #55676f;
+  --line: #c9d3d8;
+  --dye: #0e5a78; /* methylene blue: actions and links */
+  --dye-wash: #dcebf1;
+  --caution: #7a4f00;
+  --caution-wash: #fff1cf;
+  --stop: #9b2c2c;
+  --stop-wash: #fbe4e2;
+  --done: #1f6b4a;
+
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --serif: "IBM Plex Serif", Georgia, serif;
+  --s1: 0.8125rem;
+  --s2: 0.9375rem;
+  --s3: 1.125rem;
+  --s4: 1.5rem;
+  --s5: 2rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bench);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  font-size: var(--s2);
+}
+
+a {
+  color: var(--dye);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--dye);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--s5);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: var(--s4);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+h3 {
+  font-size: var(--s3);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: var(--s1);
+}
+
+.measure {
+  max-width: 68ch;
+}
+
+/* ---- frame ---- */
+
+.topbar {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5rem;
+  padding: 0.875rem clamp(1rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.topbar .brand {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 1.25rem;
+  flex: 1;
+}
+
+.topbar nav a {
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.topbar nav a[aria-current="page"] {
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--dye);
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 5rem;
+}
+
+.stack > * + * {
+  margin-top: 1rem;
+}
+
+.tight > * + * {
+  margin-top: 0.25rem;
+}
+
+.stack-lg > * + * {
+  margin-top: 2rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* ---- controls ---- */
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+input[type="number"] {
+  width: 5rem;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.button {
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--dye);
+  border-radius: 3px;
+  background: var(--dye);
+  color: #fff;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: #0a4760;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.button.quiet {
+  background: transparent;
+  color: var(--dye);
+}
+
+.button.quiet:hover:not(:disabled) {
+  background: var(--dye-wash);
+}
+
+.button.danger {
+  background: transparent;
+  border-color: var(--stop);
+  color: var(--stop);
+}
+
+.button.danger:hover:not(:disabled) {
+  background: var(--stop-wash);
+}
+
+.linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dye);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.field-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.field-row > .grow {
+  flex: 1;
+}
+
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--dye);
+}
+
+/* ---- notices: the system speaking ---- */
+
+.notice {
+  padding: 0.625rem 0.875rem;
+  border-left: 4px solid var(--dye);
+  background: var(--dye-wash);
+}
+
+.notice.caution {
+  border-color: var(--caution);
+  background: var(--caution-wash);
+  color: #3f2900;
+}
+
+.notice.stop {
+  border-color: var(--stop);
+  background: var(--stop-wash);
+  color: #5c1414;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--paper);
+  font-size: var(--s1);
+  white-space: nowrap;
+}
+
+.tag.caution {
+  border-color: var(--caution);
+  background: var(--caution-wash);
+  color: #3f2900;
+}
+
+.tag.stop {
+  border-color: var(--stop);
+  background: var(--stop-wash);
+  color: #5c1414;
+  font-weight: 600;
+}
+
+.tag.done {
+  border-color: var(--done);
+  color: var(--done);
+}
+
+/* ---- records ---- */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.list > li {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.record-title {
+  font-weight: 600;
+  font-size: var(--s3);
+  line-height: 1.35;
+}
+
+.ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: var(--s1);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---- retrieved text: the article speaking ---- */
+
+.excerpt {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.excerpt + .excerpt {
+  border-top: 0;
+}
+
+.excerpt .margin {
+  padding: 0.875rem 1rem;
+  border-right: 1px solid var(--line);
+  background: #f7f9fa;
+  font-size: var(--s1);
+  color: var(--muted);
+}
+
+.excerpt .margin .place {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.excerpt .margin ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.excerpt .body {
+  padding: 0.875rem 1.25rem 1rem;
+  font-family: var(--serif);
+  font-size: 1.03rem;
+  line-height: 1.65;
+  max-width: 76ch;
+  overflow-wrap: anywhere;
+}
+
+.excerpt.flagged .margin {
+  background: var(--caution-wash);
+  color: #3f2900;
+}
+
+@media (max-width: 640px) {
+  .excerpt {
+    grid-template-columns: 1fr;
+  }
+  .excerpt .margin {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .field-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---- choosing candidates ---- */
+
+.choice {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.choice input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.3rem 0 0;
+  accent-color: var(--dye);
+}
+
+/* ---- rheology ---- */
+
+.rheology-fields {
+  min-width: 0;
+  padding: 0;
+  margin-inline: 0;
+  border: 0;
+}
+
+.rheology-legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+
+.rheology-fields select {
+  max-width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.rheology-fields textarea {
+  font-family: monospace;
+}
+
+.rheology-units {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.rheology-status:empty {
+  margin: 0;
+}
+
+.rheology-summary {
+  overflow-wrap: anywhere;
+}
+
+.rheology-fits summary {
+  cursor: pointer;
+  color: var(--dye);
+}
+
+.rheology-fits table {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.prediction-results table {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rheology-warnings {
+  padding-left: 1.875rem;
+}
+
+@media (max-width: 640px) {
+  .topbar,
+  .topbar nav {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .topbar nav:not(:empty) {
+    flex-basis: 100%;
+  }
+}
