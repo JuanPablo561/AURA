@@ -49,6 +49,8 @@ See [docs/DEVELOPMENT_STATE.md](docs/DEVELOPMENT_STATE.md) for verification and
 
 ## Install and run locally
 
+Start in `scientific-intelligence-system/` in the AURA checkout.
+
 ```sh
 python -m venv .venv
 source .venv/bin/activate
@@ -58,7 +60,7 @@ python -m pip install -e ".[dev]"
 In PowerShell, activate with `.\.venv\Scripts\Activate.ps1`. The other Python
 commands are the same.
 
-Copy `.env.example` to `.env` in the repository root. Set `SIS_API_KEYS` to at
+Copy `.env.example` to `.env` in that directory. Set `SIS_API_KEYS` to at
 least one entry in the form `key:user_id:role`. Generate a key locally.
 
 ```sh
@@ -73,7 +75,7 @@ Leave the variable empty to use in-memory storage.
 python -m alembic upgrade head
 ```
 
-Start the API from the repository root.
+Start the API from `scientific-intelligence-system/`.
 
 ```sh
 python -m uvicorn sis.api.app:create_app --factory --app-dir backend

@@ -90,7 +90,8 @@ def test_capabilities_report_honest_status(client: TestClient) -> None:
     assert by_component["knowledge_engine"]["status"] == "partial"
     assert by_component["cognitive_engine"]["status"] == "interface_only"
     assert by_component["predictive_engine"]["status"] == "partial"
-    assert by_component["simulation_engine"]["status"] == "interface_only"
+    assert by_component["simulation_engine"]["status"] == "partial"
+    assert "1D heat diffusion" in by_component["simulation_engine"]["notes"]
     # The interface exists since 1.9a but covers only part of the specification.
     assert by_component["web_frontend"]["status"] == "partial"
     # Registry and scoreboard since 3.3, human-approved data updates since 5.1.
